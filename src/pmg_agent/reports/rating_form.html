@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PMG Material Ratings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f4f4f4;--surface:#ffffff;--surface2:#ededed;--ink:#1e1e1e;--muted:#5f5f5f;--line:#d2d2d2;
+  --accent:#44698a;--accent-ink:#ffffff;--accent-soft:#e3e9ef;--danger:#a23a3a;--danger-soft:#f5e3e3;
+  --ok:#3d7550;--focus:#2d5f8f;--well:#808080;--shadow:0 1px 2px rgba(0,0,0,.08);color-scheme:light;
+  --sans:"IBM Plex Sans","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141414;--surface:#1e1e1e;--surface2:#292929;--ink:#e4e4e4;--muted:#9c9c9c;--line:#3a3a3a;
+  --accent:#7fa6c6;--accent-ink:#10151a;--accent-soft:#242d36;--danger:#e28a8a;--danger-soft:#3a2424;
+  --ok:#82c392;--focus:#8db6d8;--well:#808080;--shadow:none;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#141414;--surface:#1e1e1e;--surface2:#292929;--ink:#e4e4e4;--muted:#9c9c9c;--line:#3a3a3a;
+  --accent:#7fa6c6;--accent-ink:#10151a;--accent-soft:#242d36;--danger:#e28a8a;--danger-soft:#3a2424;
+  --ok:#82c392;--focus:#8db6d8;--well:#808080;--shadow:none;color-scheme:dark;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+.wrap{padding:12px max(16px,env(safe-area-inset-right,0px)) 72px max(16px,env(safe-area-inset-left,0px));max-width:1560px;margin:0 auto}
+h1{font-size:20px;margin:0;font-weight:600}
+h2{font-size:17px;margin:0 0 8px;font-weight:600}
+h3{font-size:13px;margin:22px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
+p{margin:0 0 8px}
+.mono{font-family:var(--mono)}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 0}
+.counts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.counts b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn{display:inline-block;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;color:var(--ink);text-decoration:none;font-size:14px}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:var(--shadow)}
+.notice{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--accent-soft);padding:8px 12px;border-radius:4px;margin-bottom:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.notice.warn{border-left-color:var(--danger);background:var(--danger-soft)}
+.brief ol{padding-left:20px;margin:0 0 12px}
+.brief li{margin-bottom:6px}
+.tl{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1100px){.tl{grid-template-columns:260px minmax(0,1fr);align-items:start}
+  .tl .queue{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.queue{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.queue summary{cursor:pointer;font-weight:600;padding:2px 0}
+.pbar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin:8px 0}
+.pbar span{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:13px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.qrow{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 6px;cursor:pointer}
+.qrow:hover{background:var(--surface2)}
+.qrow[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.qrow img{width:40px;height:40px;object-fit:cover;background:var(--well);border-radius:3px;display:block}
+.qrow .st{font-size:12px;color:var(--muted);white-space:nowrap}
+.qrow .st.done{color:var(--ok)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.sheet{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){
+  .sheet.two{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
+  .sheet.two .views{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .sheet.two .views .cv{width:min(100%,calc(50vh - 96px))}
+}
+.views{display:grid;gap:12px;align-content:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px}
+.panel .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.panel .bar strong{font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:3px 10px;cursor:pointer;font-size:13px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.cv{display:block;width:100%;max-width:520px;aspect-ratio:1;background:var(--well);cursor:zoom-in;border-radius:3px;margin:0 auto}
+.rankgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-bottom:12px}
+.rankgrid .cv{max-width:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+form.rate{min-width:0}
+fieldset.q{border:0;margin:0 0 14px;padding:8px 10px 6px;border-radius:6px;min-width:0}
+div.q{padding:6px 0}
+fieldset.q.bad,div.q.bad{background:var(--danger-soft)}
+fieldset.q legend{font-weight:500;padding:0 0 4px;float:left;width:100%}
+fieldset.q legend+*{clear:both}
+.hint{font-size:12.5px;color:var(--muted);margin:0 0 4px}
+.scale{display:flex;gap:6px;flex-wrap:wrap}
+.pill{position:relative;display:inline-block}
+.pill input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pill span{display:inline-flex;min-width:40px;height:36px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-variant-numeric:tabular-nums}
+.pill input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.pill input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.pill input:disabled+span{opacity:.45}
+.anch{list-style:none;padding:0;margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+.anch b{color:var(--ink);font-variant-numeric:tabular-nums;margin-right:2px}
+.opts{display:grid;gap:4px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}
+.opt input{margin-top:5px;flex:none;accent-color:var(--accent)}
+.err{color:var(--danger);font-size:13px;margin:4px 0 0}
+.off{opacity:.5}
+input[type=text],input[type=number],textarea,select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+textarea{width:100%;min-height:90px;resize:vertical}
+input[type=text]{width:100%}
+.diff{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
+.diff label{font-size:12.5px;color:var(--muted);display:grid;gap:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.settings,.exports{display:grid;gap:12px;max-width:680px}
+.settings label{display:grid;gap:2px;font-size:13px}
+.settings input[type=range]{width:100%;accent-color:var(--accent)}
+.gate{display:grid;gap:8px;max-width:560px}
+#ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px))}
+#ov[hidden]{display:none}
+#ov .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:#eee}
+#ov canvas{background:var(--well);max-width:100%;max-height:calc(100vh - 80px);aspect-ratio:1;object-fit:contain;cursor:zoom-out}
+#flash{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(92vw,560px);z-index:60;padding:8px 14px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px;cursor:pointer}
+#flash.bad{background:var(--danger);color:#fff}
+#flash[hidden]{display:none}
+
+/* graph-css:start (designer_pack.py reuses this block) */
+.imgs{display:grid;gap:12px}
+.imgs[hidden],.gbox[hidden]{display:none}
+.seg button:disabled{opacity:.5;cursor:not-allowed}
+@media (min-width:980px){.sheet.two.gmode{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+:root{--nf-io:#ffffff;--ns-io:#1e1e1e;--nf-lib:#cfe0f2;--ns-lib:#3a6ea5;--nf-blend:#f6e3b4;--ns-blend:#b07d12;--nf-tone:#cfe8d5;--ns-tone:#3b8a55;
+  --nf-xform:#f3d1dc;--ns-xform:#b0476b;--nf-pp:#dcd0ee;--ns-pp:#6f58a8;--nf-fx:#f7d6bf;--ns-fx:#c0622a;--nf-other:#ececec;--ns-other:#8a8a8a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--nf-io:#262626;--ns-io:#e4e4e4;--nf-lib:#1f3b57;--ns-lib:#7fb0e0;--nf-blend:#4a3a14;--ns-blend:#e0b44a;--nf-tone:#1d4128;--ns-tone:#6fcf8f;
+  --nf-xform:#4d2236;--ns-xform:#e58aa9;--nf-pp:#34294f;--ns-pp:#a893e0;--nf-fx:#4d2c16;--ns-fx:#f0955a;--nf-other:#303030;--ns-other:#9a9a9a}}
+:root[data-theme="dark"]{--nf-io:#262626;--ns-io:#e4e4e4;--nf-lib:#1f3b57;--ns-lib:#7fb0e0;--nf-blend:#4a3a14;--ns-blend:#e0b44a;--nf-tone:#1d4128;--ns-tone:#6fcf8f;
+  --nf-xform:#4d2236;--ns-xform:#e58aa9;--nf-pp:#34294f;--ns-pp:#a893e0;--nf-fx:#4d2c16;--ns-fx:#f0955a;--nf-other:#303030;--ns-other:#9a9a9a}
+.gv{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.gmain{display:grid;gap:8px;min-width:0}
+.gtools{display:flex;flex-wrap:wrap;gap:6px}
+.gtools .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.glegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.gleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--f);border:2px solid var(--s)}
+.gstage{height:clamp(340px,58vh,640px);background:var(--surface2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.gv.big .gstage{height:100%;min-height:320px}
+.gsvg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.gsvg.drag{cursor:grabbing}
+.c-io{--f:var(--nf-io);--s:var(--ns-io)}.c-lib{--f:var(--nf-lib);--s:var(--ns-lib)}.c-blend{--f:var(--nf-blend);--s:var(--ns-blend)}.c-tone{--f:var(--nf-tone);--s:var(--ns-tone)}
+.c-xform{--f:var(--nf-xform);--s:var(--ns-xform)}.c-pp{--f:var(--nf-pp);--s:var(--ns-pp)}.c-fx{--f:var(--nf-fx);--s:var(--ns-fx)}.c-other{--f:var(--nf-other);--s:var(--ns-other)}
+.gnode{cursor:pointer}
+.gnode>rect:first-child{fill:var(--f);stroke:var(--s);stroke-width:1.6;rx:7}
+.gnode text{fill:var(--ink);font-size:12px;pointer-events:none}.gnode text.gsub{fill:var(--muted);font-size:10px}
+.gnode .gbadge{fill:var(--s);stroke:none}.gnode text.gbadget{fill:var(--bg);font-size:9.5px;font-weight:600}
+.gnode.dead>rect:first-child{stroke-dasharray:4 3}.gnode.dead{opacity:.6}
+.gnode.sel>rect:first-child{stroke-width:3.2}.gnode.dim{opacity:.3}
+.gedge{fill:none;stroke:var(--muted);stroke-width:1.4;opacity:.7}.gedge.hot{stroke:var(--accent);stroke-width:2.4;opacity:1}.gedge.dim{opacity:.12}
+.gport{fill:var(--muted);font-size:9px}
+.gframe rect{fill:var(--accent-soft);stroke:var(--accent);opacity:.5}.gframe text{fill:var(--muted);font-size:13px}
+.gside{min-width:0;font-size:13px}
+.gside h3{margin:0 0 4px;font-size:15px}.gside h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--muted)}.chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+table.gt{width:100%;font-size:12.5px}table.gt td{padding:3px 4px;vertical-align:top;overflow-wrap:anywhere}table.gt td:first-child{color:var(--muted);width:42%}
+.dyn{color:var(--accent);font-weight:500}
+.gcols{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start}
+.gwarn{margin:0;padding-left:18px;font-size:12.5px;color:var(--danger)}
+#ov.gov{align-items:stretch}
+#ov.gov .gv.big{flex:1;min-height:0;background:var(--surface);border-radius:8px;padding:10px;overflow:auto}
+@media (min-width:800px){#ov.gov .gv.big{grid-template-columns:minmax(0,1fr) 340px;overflow:hidden}#ov.gov .gv.big .gmain{grid-template-rows:auto auto minmax(0,1fr)}#ov.gov .gv.big .gside{overflow:auto}}
+@media (min-width:1200px){#ov.gov .gv.big{grid-template-columns:minmax(0,1fr) 580px}}
+/* graph-css:end */
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="title"></h1>
+    <div class="row">
+      <div class="counts num" id="counts" aria-live="polite"></div>
+      <span id="who" class="small"></span>
+      <button class="btn" id="switch-btn" type="button" hidden></button>
+      <button class="btn" id="lang-btn" type="button"></button>
+      <button class="btn" id="theme-btn" type="button"></button>
+    </div>
+  </header>
+  <div id="notice"></div>
+  <div id="banner"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <section id="p-brief" role="tabpanel"></section>
+  <section id="p-ent" role="tabpanel" hidden></section>
+  <section id="p-ref" role="tabpanel" hidden></section>
+  <section id="p-rank" role="tabpanel" hidden></section>
+  <section id="p-export" role="tabpanel" hidden></section>
+  <section id="p-set" role="tabpanel" hidden></section>
+</div>
+<div id="ov" role="dialog" aria-modal="true" hidden></div>
+<div id="flash" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+'use strict';
+/* ---------- strings ---------- */
+const T = {
+en: {
+  title: 'PMG Material Ratings', 'tab.brief': 'Briefing', 'tab.ent': 'Entries', 'tab.ref': 'References', 'tab.rank': 'Rankings', 'tab.export': 'Export', 'tab.set': 'Settings (organiser)',
+  'theme.auto': 'Theme: auto', 'theme.light': 'Theme: light', 'theme.dark': 'Theme: dark', 'lang.switch': '中文', rater: 'Rater {r}', switch: 'Switch rater',
+  'task.ent': 'Entries', 'task.ref': 'References', 'task.rank': 'Rankings',
+  'brief.h': 'Before you start',
+  'brief.1.t': 'Judge the material, not the crop.', 'brief.1.b': ' Most references are a sample of a surface that continues; for those, do not penalise phase, cropping, exact element count, or small angle/scale changes made so the pattern tiles. Some references are not repeating materials: then mark tiling as not applicable.',
+  'brief.2.t': 'Only base colour is in scope.', 'brief.2.b': ' Ignore missing normal, roughness or height maps and lighting.',
+  'brief.3.t': 'Entries are shown blind and in random order.', 'brief.3.b': ' Do not guess which agent or round made them.',
+  'brief.4.t': 'Use the full scale.', 'brief.4.b': ' 3 means clearly usable but with clear problems.',
+  'brief.5.t': 'About 5 minutes per entry.', 'brief.5.b': ' If the SBS will not open, tick the box in Part B and continue.',
+  'brief.6.t': 'Both images always switch together.', 'brief.6.b': ' Start from the single view; use 3×3 tiled and half-offset to check repetition and seams.', tilena: 'Not applicable — this material is not meant to repeat',
+  'brief.open.h': 'How to open the SBS', 'brief.open.p': 'Download the .sbs file and open it in Substance Designer. It only uses official library dependencies (sbs://).',
+  'brief.tasks': 'Tasks: Entries (one material: reference, render and graph), References (is the reference a usable repeating sample), Rankings (order the final materials of one reference). Your answers are saved in this browser only: use the Export tab to download them and send the file to the organiser.',
+  'gate.h': 'Who are you?', 'gate.p': 'Pick your rater number. Answers are stored in this browser under that number.', 'gate.go': 'Start', 'gate.rater': 'Rater number',
+  'prof.h': 'About you', 'years': 'Years using Substance Designer', 'years.<1': 'Less than 1', 'years.1-3': '1-3', 'years.3-5': '3-5', 'years.>5': 'More than 5',
+  domain: 'Main domain', 'domain.games': 'Games', 'domain.film_vfx': 'Film / VFX', 'domain.archviz': 'Archviz', 'domain.product': 'Product', 'domain.other': 'Other',
+  'v.answer': 'Please answer this question.', 'v.choose': 'Please choose one.', 'v.c4': 'Each difference needs an aspect and a judgement.', 'v.lines': 'At most 5 lines.', 'v.rank': 'Choose a rank.', 'v.skip': 'Choose a skip reason first.',
+  'btn.save': 'Save and next', 'btn.skip': 'Skip', 'skip.reason': 'Skip reason', 'skip.cant_judge': "Can't judge", 'skip.sbs_wont_open': "SBS won't open", 'skip.other': 'Other',
+  saved: 'Saved.', skipped: 'Skipped.', 'storage.fail': 'This browser cannot store data. Export often.',
+  'ref.title': 'Reference', 'render.title': 'Render', 'mode.single': 'Single', 'mode.tile2': '2×2 tiled', 'mode.tile3': '3×3 tiled', 'mode.half': 'Half-offset',
+  'dl.sbs': 'Download SBS', 'ov.close': 'Close (Esc)', 'ov.click': 'Click to close', 'img.fail': 'Could not load an image: ',
+  'g.show': 'Show SBS', 'g.images': 'Show images', 'g.hint': "If you can't judge from the diagram, download the SBS and open it in Substance Designer.", 'g.title': 'SBS graph',
+  'g.fit': 'Fit', 'g.auto': 'Auto layout', 'g.gui': 'Designer layout', 'g.expand': 'Expand', 'g.loading': 'Loading the graph…', 'g.error': 'Could not load the graph: ', 'g.none': 'none', 'g.multi': 'Graph 1 of {n} is shown.',
+  'g.cat.io': 'Input / output', 'g.cat.lib': 'Library node (sbs://)', 'g.cat.blend': 'Blend', 'g.cat.tone': 'Tone & colour', 'g.cat.xform': 'Transform & warp', 'g.cat.pp': 'Pixel Processor', 'g.cat.fx': 'FX-Map', 'g.cat.other': 'Other filter',
+  'g.steps': '{n} steps', 'g.c.nodes': 'nodes', 'g.c.edges': 'edges', 'g.c.filters': 'atomic filters', 'g.c.lib': 'library nodes', 'g.c.pp': 'Pixel Processors', 'g.c.fx': 'FX-Maps', 'g.c.fn': 'function-driven params', 'g.c.exp': 'exposed params', 'g.c.warn': 'warnings',
+  'g.t.filters': 'Filter usage', 'g.t.lib': 'Library nodes', 'g.t.exposed': 'Exposed parameters ({n})', 'g.w': 'Structural warnings', 'g.w.none': 'No structural warnings.',
+  'g.w.dead_node': '{name} does not feed any output', 'g.w.unconnected_output': 'Output {name} is not connected', 'g.w.no_output': 'The graph has no output node', 'g.w.dangling_edge': 'An input of {name} points to a missing node', 'g.w.unused_input': 'Exposed parameter {name} is not used by any node',
+  'g.d.hint': 'Click a node to see its details; click empty space to clear the selection.', 'g.d.path': 'Library path', 'g.d.params': 'Parameters', 'g.d.default': 'all default', 'g.d.fn': '{n} function node(s)', 'g.d.reads': 'reads',
+  'g.d.funcs': 'Functions', 'g.d.in': 'Inputs from', 'g.d.out': 'Feeds', 'g.d.dead': 'does not feed any output',
+  'partA': 'Part A - Visual match (judge on the single view; use the tiled views only if the material is meant to repeat)', 'partT': 'Part T - Tiling: only if the material is meant to repeat (use 3×3 and half-offset)', 'partB': 'Part B - Graph (open the SBS in Substance Designer)', 'partC': 'Part C - Overall',
+  a1: 'A1 Material identity', 'a1.1': 'A different material', 'a1.3': "Same family, you'd describe it differently", 'a1.5': "You'd give it the same name and use it the same way",
+  a2: 'A2 Structure', 'a2.h': 'Rule level: pattern type, element shape, direction, size/spacing distribution, arrangement.', 'a2.1': 'Wrong pattern type', 'a2.3': 'Right pattern; scale, shape or arrangement clearly off', 'a2.5': 'Same rule (allowed tiling adjustments ignored)',
+  a3: 'A3 Colour and value', 'a3.1': 'Wrong palette', 'a3.3': 'Right hues; balance or contrast off', 'a3.5': 'Indistinguishable at a glance',
+  a4: 'A4 Detail and variation', 'a4.1': 'Flat or missing', 'a4.3': 'Present, wrong character (too clean, too repetitive, wrong frequency)', 'a4.5': 'Convincing',
+  a5: 'A5 Visual flags', 'a5.aliasing': 'Aliasing', 'a5.banding': 'Banding', 'a5.flat': 'Blown-out or flat regions', 'a5.broken': 'Broken or empty render', 'a5.none': 'None',
+  t1: 'T1 Seamlessness', 't1.1': 'Hard seams on both axes', 't1.3': 'Visible on close look, or one axis only', 't1.5': 'No seam detectable',
+  t2: 'T2 Uniformity and repetition', 't2.1': 'Tile grid obvious at a glance', 't2.3': 'Repetition noticeable but acceptable', 't2.5': 'Reads as one continuous surface',
+  sbsbad: "SBS won't open / missing dependency",
+  b1: 'B1 Readability', 'b1.1': "Spaghetti; can't tell what does what", 'b1.3': 'Understandable after study', 'b1.5': 'Logic explainable in under 2 minutes',
+  b2: 'B2 Editability (scale, count, colour, wear)', 'b2.1': 'Needs rewiring or hunting magic numbers', 'b2.3': 'Possible; controls scattered', 'b2.5': 'One obvious control per main attribute',
+  b3: 'B3 Procedural soundness and economy', 'b3.1': 'Overfitted or brute-forced', 'b3.3': 'Works, but bloated or redundant', 'b3.5': "Close to how you'd build it",
+  b4: 'B4 Tiling by construction', 'b4.1': 'Seamless only at these exact values, or not at all', 'b4.3': 'Mostly; some parts fragile', 'b4.5': 'Guaranteed by structure',
+  b5: 'B5 Graph flags', 'b5.pixel': 'Pixel Processor painting specific pixels / hard-coded coordinates', 'b5.fxmap': 'FX-Map with many hand-placed items', 'b5.duplicated': 'Duplicated chains', 'b5.dead': 'Dead or unconnected nodes', 'b5.baked': 'Image-like baked data', 'b5.none': 'None',
+  c1: 'C1 Delivery verdict', 'c1.deliverable': 'Deliverable as is', 'c1.minor': 'Minor edits (≤15 min)', 'c1.major': 'Major rework (some modules worth keeping)', 'c1.unusable': 'Unusable (faster to start over)',
+  'c1s.deliverable': 'Deliverable', 'c1s.minor': 'Minor', 'c1s.major': 'Major', 'c1s.unusable': 'Unusable',
+  c2: 'C2 Overall quality (0-10)', 'c2.0': 'Worst', 'c2.10': 'Best',
+  c3: 'C3 Best next step if work continued', 'c3.stop': 'Stop', 'c3.tune': 'Tune parameters', 'c3.module': 'Fix or replace a specific module', 'c3.simplify': 'Simplify or restructure the graph', 'c3.tiling': 'Fix tiling or uniformity', 'c3.restart': 'Start over with a different approach',
+  c4: 'C4 Main differences from the reference (up to 3)', 'c4.add': 'Add difference', 'c4.aspect': 'Aspect', 'c4.where': 'Where', 'c4.judgement': 'Judgement', 'c4.fix': 'Fix', 'c4.wherePh': 'Where in the image', 'c4.fixPh': 'Fix (for errors)',
+  'asp.structure': 'Structure', 'asp.colour': 'Colour', 'asp.detail': 'Detail', 'asp.tiling': 'Tiling', 'asp.artifact': 'Artifact', 'asp.graph': 'Graph',
+  'jdg.error_major': 'Error - major', 'jdg.error_minor': 'Error - minor', 'jdg.ok_tiling': 'Acceptable tiling adjustment', 'jdg.ok_simplification': 'Acceptable simplification',
+  c5: 'C5 Confidence', 'c5.low': 'Low', 'c5.medium': 'Medium', 'c5.high': 'High',
+  r1: 'R1 Tiling status', 'r1.seamless': 'Already seamless in all four directions', 'r1.crop': 'Not seamless, but a crop of a repeating or uniform material', 'r1.extendable': 'Extendable once non-repeating parts are removed (lighting gradient, vignette, perspective, a unique feature)', 'r1.nonrepeating': 'Not a repeating material',
+  r2: 'R2 Must keep when extended', 'r2.h': 'One feature per line, up to 5.', 'r2.ph': 'diagonal direction ~45°\nsmall bright speckles, sparse',
+  r3: 'R3 Free to change', 'r3.phase': 'Phase / offset', 'r3.count': 'Exact element count', 'r3.angle': 'Angle (small)', 'r3.scale': 'Scale (small)', 'r3.remove': 'Remove the non-repeating parts from R1(c)', 'r3.other': 'Other', 'r3.otherPh': 'Other (describe)',
+  r4: 'R4 Difficulty to build procedurally', 'r4.1': 'A few standard nodes', 'r4.5': 'Expert-level',
+  'rank.h': 'Rank the final materials', 'rank.p': 'Rank 1 is best. Ties are allowed; every candidate needs a rank.', 'rank.rank': 'Rank', 'rank.cand': 'Candidate {l}', 'rank.ref': 'Reference', 'rank.note': 'Note (optional)', 'rank.notePh': 'Optional: one sentence on what decided the top choice',
+  queue: 'Queue', 'q.all': 'All', 'q.pending': 'Pending', 'q.done': 'Done', 'st.pending': 'pending', 'st.done': 'done', 'st.skipped': 'skipped', 'q.empty': 'Nothing here.', 'q.none': 'Nothing is assigned to you in this task.',
+  'nav.prev': 'Previous', 'nav.next': 'Next', 'nav.pending': 'Next pending', 'nav.pos': '{i} of {n}', 'edit.note': 'You already answered this one. Saving will update your answer.',
+  'done.h': "You're done with this task", 'done.p': 'Every item assigned to you is handled. You can still open any item from the queue to review it. Remember to export your ratings.', 'done.review': 'Review from the start',
+  'banner.text': '{n} change(s) are not exported yet. Answers live only in this browser; download them from the Export tab.', 'banner.go': 'Go to Export',
+  'exp.h': 'Export your ratings', 'exp.p': 'Send the JSON file to the organiser when you finish (or any time as a backup).', 'exp.json': 'Download my ratings (JSON)', 'exp.csv': 'Download CSV', 'exp.none': 'Nothing to export yet.',
+  'imp.h': 'Restore from JSON', 'imp.p': 'Merge a previously exported file into this browser. For each item the newer version wins.', 'imp.file': 'Choose a JSON file', 'imp.bad': 'That is not a valid ratings file for this study: ',
+  'imp.confirm': 'File: rater {r}, {n} rating(s), exported for {v}. Merge into the data stored in this browser?', 'imp.merge': 'Merge', 'imp.cancel': 'Cancel', 'imp.done': 'Merged {n} rating(s) into rater {r}.',
+  'set.h': 'Study settings (for the organiser)', 'set.p': 'Raters do not need this tab. Changing the settings only previews until you press Apply, which reloads the page with the new link parameters.',
+  'set.rate': 'Intermediate-round sample rate', 'set.seed': 'Seed', 'set.raters': 'Number of raters', 'set.perEntry': 'Raters per entry', 'set.perRef': 'Raters per reference', 'set.perRank': 'Raters per ranking',
+  'set.counts': '{n} finals + {m} of {k} intermediate rounds = {t} entries; ≈ {x} entries per rater', 'set.counts2': '{a} reference(s) and {b} ranking(s) in total; ≈ {c} references and ≈ {d} rankings per rater',
+  'set.copy': 'Copy link for raters', 'set.apply': 'Apply', 'set.link': 'Link for raters', 'set.copied': 'Link copied.', 'set.warn': 'Changing these settings after raters have started changes their assignments and may orphan answers already given.'
+},
+zh: {
+  title: 'PMG 材质评分', 'tab.brief': '须知', 'tab.ent': '材质条目', 'tab.ref': '参考图', 'tab.rank': '排序', 'tab.export': '导出', 'tab.set': '设置（组织者）',
+  'theme.auto': '主题：自动', 'theme.light': '主题：浅色', 'theme.dark': '主题：深色', 'lang.switch': 'English', rater: '评分员 {r}', switch: '切换评分员',
+  'task.ent': '材质条目', 'task.ref': '参考图', 'task.rank': '排序',
+  'brief.h': '开始之前',
+  'brief.1.t': '评价材质本身，而不是裁切。', 'brief.1.b': '大多数参考图是一片会继续延伸的表面的采样；对这类参考图，不要因为相位、裁切、元素的确切数量，或为了平铺而做的小幅角度/比例调整扣分。有些参考图本身并不是重复型材质——此时请把平铺标记为“不适用”。',
+  'brief.2.t': '只评价基础色（Base Color）。', 'brief.2.b': '忽略缺失的法线、粗糙度、高度贴图以及光照。',
+  'brief.3.t': '条目是匿名且随机顺序展示的。', 'brief.3.b': '不要去猜是哪个智能体或哪一轮生成的。',
+  'brief.4.t': '请用满整个评分范围。', 'brief.4.b': '3 分表示明显可用，但存在明显问题。',
+  'brief.5.t': '每个条目约 5 分钟。', 'brief.5.b': '如果 SBS 打不开，请在 B 部分勾选对应选项并继续。',
+  'brief.6.t': '两张图始终同步切换。', 'brief.6.b': '先看单张视图；用 3×3 平铺视图和半偏移视图检查重复感和接缝。', tilena: '不适用——该材质本身不需要重复（四方连续）',
+  'brief.open.h': '如何打开 SBS', 'brief.open.p': '下载 .sbs 文件，用 Substance Designer 打开。它只使用官方库依赖（sbs://）。',
+  'brief.tasks': '任务：材质条目（一个材质：参考图、渲染图和节点图）、参考图（参考图是否是可用的重复采样）、排序（对同一参考图的最终材质排序）。你的答案只保存在本浏览器中：请在“导出”页下载并把文件发给组织者。',
+  'gate.h': '你是哪位评分员？', 'gate.p': '请选择你的评分员编号。答案会按该编号保存在本浏览器中。', 'gate.go': '开始', 'gate.rater': '评分员编号',
+  'prof.h': '关于你', 'years': '使用 Substance Designer 的年限', 'years.<1': '不到 1 年', 'years.1-3': '1-3 年', 'years.3-5': '3-5 年', 'years.>5': '5 年以上',
+  domain: '主要领域', 'domain.games': '游戏', 'domain.film_vfx': '影视 / VFX', 'domain.archviz': '建筑可视化', 'domain.product': '产品', 'domain.other': '其他',
+  'v.answer': '请回答这个问题。', 'v.choose': '请选择一项。', 'v.c4': '每条差异都需要填写方面和判断。', 'v.lines': '最多 5 行。', 'v.rank': '请选择排名。', 'v.skip': '请先选择跳过原因。',
+  'btn.save': '保存并继续', 'btn.skip': '跳过', 'skip.reason': '跳过原因', 'skip.cant_judge': '无法判断', 'skip.sbs_wont_open': 'SBS 打不开', 'skip.other': '其他',
+  saved: '已保存。', skipped: '已跳过。', 'storage.fail': '本浏览器无法保存数据，请频繁导出。',
+  'ref.title': '参考图', 'render.title': '渲染图', 'mode.single': '单张视图', 'mode.tile2': '2×2 平铺视图', 'mode.tile3': '3×3 平铺视图', 'mode.half': '半偏移视图',
+  'dl.sbs': '下载 SBS', 'ov.close': '关闭（Esc）', 'ov.click': '点击关闭', 'img.fail': '图片加载失败：',
+  'g.show': '查看 SBS', 'g.images': '查看图片', 'g.hint': '如果从示意图上无法判断，请下载 SBS 并在 Substance Designer 中打开。', 'g.title': 'SBS 节点图',
+  'g.fit': '适应窗口', 'g.auto': '自动布局', 'g.gui': 'Designer 布局', 'g.expand': '放大', 'g.loading': '正在加载节点图……', 'g.error': '无法加载节点图：', 'g.none': '无', 'g.multi': '共 {n} 个图，显示第 1 个。',
+  'g.cat.io': '输入 / 输出', 'g.cat.lib': '库节点（sbs://）', 'g.cat.blend': '混合（Blend）', 'g.cat.tone': '色调与颜色', 'g.cat.xform': '变换与扭曲', 'g.cat.pp': '像素处理器（Pixel Processor）', 'g.cat.fx': 'FX-Map', 'g.cat.other': '其他滤镜节点',
+  'g.steps': '{n} 步', 'g.c.nodes': '节点', 'g.c.edges': '连线', 'g.c.filters': '原子滤镜', 'g.c.lib': '库节点', 'g.c.pp': '像素处理器', 'g.c.fx': 'FX-Map', 'g.c.fn': '函数驱动参数', 'g.c.exp': '暴露参数', 'g.c.warn': '警告',
+  'g.t.filters': '滤镜使用情况', 'g.t.lib': '库节点', 'g.t.exposed': '暴露参数（{n}）', 'g.w': '结构警告', 'g.w.none': '没有结构警告。',
+  'g.w.dead_node': '{name} 没有连到任何输出', 'g.w.unconnected_output': '输出 {name} 未连接', 'g.w.no_output': '节点图没有输出节点', 'g.w.dangling_edge': '{name} 的某个输入指向不存在的节点', 'g.w.unused_input': '暴露参数 {name} 没有被任何节点使用',
+  'g.d.hint': '点击节点查看详情；点击空白处取消选择。', 'g.d.path': '库路径', 'g.d.params': '参数', 'g.d.default': '均为默认值', 'g.d.fn': '{n} 个函数节点', 'g.d.reads': '读取',
+  'g.d.funcs': '函数', 'g.d.in': '输入来自', 'g.d.out': '输出到', 'g.d.dead': '没有连到任何输出',
+  'partA': 'A 部分：视觉匹配（以单张视图为主；如果材质本应重复，再参考平铺视图）', 'partT': 'T 部分：平铺——仅当材质本应重复时评价（看 3×3 平铺视图和半偏移视图）', 'partB': 'B 部分：节点图（在 Substance Designer 中打开 SBS）', 'partC': 'C 部分：总体评价',
+  a1: 'A1 材质身份', 'a1.1': '完全不同的材质', 'a1.3': '属于同一大类，但你会用不同的方式描述它', 'a1.5': '你会给它同样的名称、同样的用法',
+  a2: 'A2 结构', 'a2.h': '规则层面：图案类型、元素形状、方向、大小/间距分布、排布方式。', 'a2.1': '图案类型错误', 'a2.3': '图案对，但比例、形状或排布明显不对', 'a2.5': '规则一致（为平铺所做的允许调整不计）',
+  a3: 'A3 颜色与明暗', 'a3.1': '色调完全不对', 'a3.3': '色相对，但比例或对比度有偏差', 'a3.5': '一眼看不出区别',
+  a4: 'A4 细节与变化', 'a4.1': '平淡或缺失', 'a4.3': '有，但特征不对（太干净、太重复、频率不对）', 'a4.5': '令人信服',
+  a5: 'A5 视觉问题', 'a5.aliasing': '锯齿', 'a5.banding': '色带', 'a5.flat': '过曝或大片平坦区域', 'a5.broken': '渲染损坏或为空', 'a5.none': '无',
+  t1: 'T1 无缝程度（接缝）', 't1.1': '两个方向都有明显接缝', 't1.3': '仔细看能看到接缝，或仅一个方向有', 't1.5': '看不出接缝',
+  t2: 'T2 均匀性与重复感', 't2.1': '一眼就能看出平铺网格', 't2.3': '能感觉到重复，但可以接受', 't2.5': '整体像一张连续的表面',
+  sbsbad: 'SBS 打不开 / 缺少依赖',
+  b1: 'B1 可读性', 'b1.1': '一团乱麻，看不出各节点的作用', 'b1.3': '研究之后能看懂', 'b1.5': '两分钟内就能讲清逻辑',
+  b2: 'B2 可编辑性（比例、数量、颜色、磨损）', 'b2.1': '需要重新连线，或到处找魔法数字', 'b2.3': '可以改，但控制项分散', 'b2.5': '每个主要属性都有一个明显的控制项',
+  b3: 'B3 程序化合理性与精简度', 'b3.1': '过拟合或暴力堆砌', 'b3.3': '能用，但臃肿或有冗余', 'b3.5': '接近你自己的做法',
+  b4: 'B4 构造上的平铺', 'b4.1': '只在这组数值下无缝，或根本不无缝', 'b4.3': '基本如此，部分环节脆弱', 'b4.5': '结构上保证四方连续',
+  b5: 'B5 节点图问题', 'b5.pixel': '用像素处理器（Pixel Processor）逐像素绘制 / 写死坐标', 'b5.fxmap': 'FX-Map 中大量手工摆放的元素', 'b5.duplicated': '重复的节点链', 'b5.dead': '无用或未连接的节点', 'b5.baked': '类似图像的烘焙数据', 'b5.none': '无',
+  c1: 'C1 交付判断', 'c1.deliverable': '可交付（原样使用）', 'c1.minor': '小改（≤15 分钟）', 'c1.major': '大改（部分模块值得保留）', 'c1.unusable': '不可用（重做更快）',
+  'c1s.deliverable': '可交付', 'c1s.minor': '小改', 'c1s.major': '大改', 'c1s.unusable': '不可用',
+  c2: 'C2 总体质量（0-10）', 'c2.0': '最差', 'c2.10': '最好',
+  c3: 'C3 如果继续改进，最佳的下一步', 'c3.stop': '停止', 'c3.tune': '调整参数', 'c3.module': '修复或替换某个模块', 'c3.simplify': '简化或重构节点图', 'c3.tiling': '修复平铺或均匀性', 'c3.restart': '换一种思路重做',
+  c4: 'C4 与参考图的主要差异（最多 3 条）', 'c4.add': '添加差异', 'c4.aspect': '方面', 'c4.where': '位置', 'c4.judgement': '判断', 'c4.fix': '修改建议', 'c4.wherePh': '在画面的哪个位置', 'c4.fixPh': '修改建议（仅错误项）',
+  'asp.structure': '结构', 'asp.colour': '颜色', 'asp.detail': '细节', 'asp.tiling': '平铺', 'asp.artifact': '瑕疵', 'asp.graph': '节点图',
+  'jdg.error_major': '错误 - 严重', 'jdg.error_minor': '错误 - 轻微', 'jdg.ok_tiling': '可接受的平铺调整', 'jdg.ok_simplification': '可接受的简化',
+  c5: 'C5 把握程度', 'c5.low': '低', 'c5.medium': '中', 'c5.high': '高',
+  r1: 'R1 平铺状态', 'r1.seamless': '已经四方连续（无缝）', 'r1.crop': '不是无缝，但是重复或均匀材质的一个裁切', 'r1.extendable': '去掉不重复的部分后可以延展（光照渐变、暗角、透视、独特特征）', 'r1.nonrepeating': '不是重复型材质',
+  r2: 'R2 延展时必须保留的特征', 'r2.h': '每行一个特征，最多 5 个。', 'r2.ph': '对角方向约 45°\n细小的亮斑，稀疏',
+  r3: 'R3 可以自由改变的内容', 'r3.phase': '相位 / 偏移', 'r3.count': '元素的确切数量', 'r3.angle': '角度（小幅）', 'r3.scale': '比例（小幅）', 'r3.remove': '去掉 R1(c) 中不重复的部分', 'r3.other': '其他', 'r3.otherPh': '其他（请说明）',
+  r4: 'R4 程序化构建难度', 'r4.1': '几个标准节点', 'r4.5': '专家级',
+  'rank.h': '为最终材质排序', 'rank.p': '1 为最好，可以并列，每个候选都需要排名。', 'rank.rank': '排名', 'rank.cand': '候选 {l}', 'rank.ref': '参考图', 'rank.note': '备注（可选）', 'rank.notePh': '可选：用一句话说明选第一名的理由',
+  queue: '队列', 'q.all': '全部', 'q.pending': '待评', 'q.done': '已评', 'st.pending': '待评', 'st.done': '已评', 'st.skipped': '已跳过', 'q.empty': '这里没有内容。', 'q.none': '本任务没有分配给你的条目。',
+  'nav.prev': '上一个', 'nav.next': '下一个', 'nav.pending': '下一个待评', 'nav.pos': '第 {i} / {n} 个', 'edit.note': '你已经回答过这一项，保存会更新你的答案。',
+  'done.h': '你已完成本任务', 'done.p': '分配给你的条目都已处理。你仍可从队列中打开任意条目复查。请记得导出你的评分。', 'done.review': '从头复查',
+  'banner.text': '有 {n} 项更改尚未导出。答案只保存在本浏览器中，请到“导出”页下载。', 'banner.go': '前往导出',
+  'exp.h': '导出你的评分', 'exp.p': '完成后（或随时作为备份）请把 JSON 文件发给组织者。', 'exp.json': '下载我的评分（JSON）', 'exp.csv': '下载 CSV', 'exp.none': '还没有可导出的内容。',
+  'imp.h': '从 JSON 恢复', 'imp.p': '把之前导出的文件合并到本浏览器。每一项以较新的版本为准。', 'imp.file': '选择 JSON 文件', 'imp.bad': '这不是本研究有效的评分文件：',
+  'imp.confirm': '文件：评分员 {r}，{n} 条评分，对应版本 {v}。要合并到本浏览器保存的数据中吗？', 'imp.merge': '合并', 'imp.cancel': '取消', 'imp.done': '已把 {n} 条评分合并到评分员 {r}。',
+  'set.h': '研究设置（供组织者使用）', 'set.p': '评分员不需要使用此页。修改设置只会预览，点击“应用”后才会用新的链接参数重新加载页面。',
+  'set.rate': '中间轮次抽样比例', 'set.seed': '随机种子', 'set.raters': '评分员人数', 'set.perEntry': '每个条目的评分员数', 'set.perRef': '每张参考图的评分员数', 'set.perRank': '每组排序的评分员数',
+  'set.counts': '{n} 个最终版 + {k} 个中间轮次中的 {m} 个 = {t} 个条目；每位评分员约 {x} 个条目', 'set.counts2': '共 {a} 张参考图、{b} 组排序；每位评分员约 {c} 张参考图、{d} 组排序',
+  'set.copy': '复制给评分员的链接', 'set.apply': '应用', 'set.link': '给评分员的链接', 'set.copied': '链接已复制。', 'set.warn': '评分员开始之后再修改这些设置，会改变他们的任务分配，并可能让已有答案失去对应关系。'
+}};
+const DEF = {rate: 0, seed: 'pmg', raters: 3, perEntry: 3, perRef: 2, perRank: 3};
+const TASKS = {ent: 'perEntry', ref: 'perRef', rank: 'perRank'};
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, a, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(a || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+  return n;
+};
+const h = s => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x / 4294967296; };
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+
+/* ---------- config and state ---------- */
+function readConfig() {
+  const p = new URLSearchParams(location.search), num = (k, d, lo, hi) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  const raters = Math.round(num('raters', DEF.raters, 1, 50)), per = (k, d) => Math.min(raters, Math.round(num(k, d, 1, 50)));
+  return {rate: num('rate', DEF.rate, 0, 1), seed: p.get('seed') || DEF.seed, raters, perEntry: per('perEntry', DEF.perEntry), perRef: per('perRef', DEF.perRef), perRank: per('perRank', DEF.perRank)};
+}
+const S = {b: null, cfg: readConfig(), lang: 'en', rater: null, data: null, tab: 'brief', pos: {}, filter: {}, ui: {}, imgs: {}, graphs: {}, qc: {}, storageFail: false, pendingImport: null};
+const L = (key, vars) => { let s = T[S.lang][key] ?? T.en[key] ?? key; if (vars) for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(v); return s; };
+let flashTimer;
+const flash = (msg, bad) => {
+  const f = $('#flash'); f.textContent = msg; f.className = bad ? 'bad' : ''; f.hidden = false;
+  clearTimeout(flashTimer); if (!bad) flashTimer = setTimeout(() => { f.hidden = true; }, 3000);
+};
+$('#flash').addEventListener('click', () => { $('#flash').hidden = true; });
+const included = e => e.final || h(S.cfg.seed + ':' + e.id) < S.cfg.rate;
+const finalsOf = stem => S.b.entries.filter(e => e.stem === stem && e.final);
+
+/* ---------- storage ---------- */
+// Namespaced by bundle folder too, so a demo bundle of the same version never shares answers with the real one.
+const bundleName = () => location.pathname.replace(/[^/]*$/, '').split('/').filter(Boolean).pop() || 'root';
+const skey = r => `pmg-rating:${S.b.version}:${bundleName()}:${r}`;
+const freshData = () => ({profile: null, ratings: {}, changedAt: null, exportedAt: null});
+function loadData(r) { try { const j = lsGet(skey(r)); return j ? {...freshData(), ...JSON.parse(j)} : null; } catch { return null; } }
+function storeData(r, data) { const ok = lsSet(skey(r), JSON.stringify(data)); if (!ok) { S.storageFail = true; flash(L('storage.fail'), true); } return ok; }
+function persist() { S.data.changedAt = new Date().toISOString(); storeData(S.rater, S.data); updateBanner(); }
+const unexported = () => Object.values(S.data?.ratings || {}).filter(d => !S.data.exportedAt || (d.updatedAt || '') > S.data.exportedAt).length;
+function updateBanner() {
+  const b = $('#banner'); b.textContent = '';
+  const n = S.rater ? unexported() : 0;
+  if (n) b.append(el('div', {class: 'notice', id: 'banner-export'}, el('span', {class: 'num', text: L('banner.text', {n})}), el('button', {type: 'button', class: 'btn', id: 'banner-go', text: L('banner.go'), onclick: () => showTab('export')})));
+}
+
+/* ---------- assignment ---------- */
+function scopeOf(task) {
+  if (task === 'ent') return S.b.entries.filter(included).map(e => ({docId: 'ent~' + e.id, id: e.id, stem: e.stem, entry: e}));
+  const stems = Object.keys(S.b.stems).sort();
+  if (task === 'ref') return stems.map(s => ({docId: 'ref~' + s, id: s, stem: s}));
+  return stems.filter(s => finalsOf(s).length >= 2).map(s => ({docId: 'rank~' + s, id: s, stem: s}));
+}
+function queueOf(task) {
+  const c = S.cfg, ck = [task, S.rater, JSON.stringify(c)].join('|');
+  if (S.qc[ck]) return S.qc[ck];
+  const per = c[TASKS[task]], n = c.raters, ri = parseInt(S.rater.slice(1), 10) - 1;
+  const sorted = scopeOf(task).sort((a, b) => h(c.seed + '|order|' + a.id) - h(c.seed + '|order|' + b.id));
+  const rest = sorted.filter((it, i) => { for (let k = 0; k < per; k++) if ((i * per + k) % n === ri) return true; return false; })
+    .sort((a, b) => h(c.seed + S.rater + a.id) - h(c.seed + S.rater + b.id));
+  const out = [];
+  while (rest.length) { let j = rest.findIndex(x => x.stem !== out[out.length - 1]?.stem); if (j < 0) j = 0; out.push(rest.splice(j, 1)[0]); }
+  return (S.qc[ck] = out);
+}
+const docOf = item => S.data.ratings[item.docId];
+const statusOf = item => { const d = docOf(item); return d ? (d.skipped ? 'skipped' : 'done') : 'pending'; };
+const nextPending = (task, from) => {
+  const q = queueOf(task), start = q.findIndex(i => i.docId === from);  // -1 (no current item) starts the scan at row 0
+  for (let k = 1; k <= q.length; k++) { const i = q[(start + k) % q.length]; if (statusOf(i) === 'pending') return i.docId; }
+  return null;
+};
+function updateHeader() {
+  const box = $('#counts'); box.textContent = '';
+  if (!S.rater || !S.b) return;
+  for (const t of Object.keys(TASKS)) {
+    const q = queueOf(t), done = q.filter(i => statusOf(i) === 'done').length;
+    box.append(el('span', {}, L('task.' + t) + ' ', el('b', {text: `${done}/${q.length}`})));
+  }
+}
+
+/* ---------- drawing ---------- */
+const loadImg = url => S.imgs[url] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete S.imgs[url]; no(new Error(url)); }; i.src = url; });
+async function draw(cv, spec, N) {
+  const my = cv._t = (cv._t || 0) + 1;
+  let src;
+  try { src = await loadImg(spec.kind === 'ref' ? S.b.stems[spec.stem].ref : `img/${spec.entry.id}.webp`); }
+  catch (e) { flash(L('img.fail') + e.message, true); return; }
+  if (my !== cv._t) return;
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high';
+  const m = spec.mode, k = m === 'tile3' ? 3 : 1, w = src.naturalWidth, ht = src.naturalHeight;
+  const s = N / (Math.max(w, ht) * k), ox = (N - w * s * k) / 2, oy = (N - ht * s * k) / 2;
+  if (m === 'half') {  // shifted by half its own width/height, wrapping
+    const W = Math.round(w * s), H = Math.round(ht * s), x0 = Math.round((N - W) / 2), y0 = Math.round((N - H) / 2);
+    g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip();
+    for (const dx of [-W / 2, W / 2]) for (const dy of [-H / 2, H / 2]) g.drawImage(src, Math.round(x0 + dx), Math.round(y0 + dy), W, H);
+    g.restore(); return;
+  }
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) {
+    const x0 = Math.round(ox + i * w * s), x1 = Math.round(ox + (i + 1) * w * s), y0 = Math.round(oy + j * ht * s), y1 = Math.round(oy + (j + 1) * ht * s);
+    g.drawImage(src, x0, y0, x1 - x0, y1 - y0);
+  }
+}
+const MODES = ['single', 'tile3', 'half'];
+// One shared view mode per sheet: every panel of the group switches together; it starts as Single on every item.
+function viewGroup() {
+  const g = {mode: 'single', draws: [], bars: [], ov: null};
+  g.set = m => { g.mode = m; for (const b of g.bars) for (const x of b.children) x.setAttribute('aria-pressed', String(x.dataset.m === m)); g.draws.forEach(f => f()); g.ov?.(); };
+  g.bar = id => { const bar = modeBar(id, g); g.bars.push(bar); return bar; };
+  return g;
+}
+function modeBar(idp, g) {
+  const bar = el('div', {class: 'seg', role: 'group'});
+  for (const m of MODES) bar.append(el('button', {type: 'button', id: `${idp}-mode-${m}`, 'data-m': m, 'aria-pressed': String(g.mode === m), text: L('mode.' + m), onclick: () => g.set(m)}));
+  return bar;
+}
+function wireCanvas(cv, open) {
+  cv.addEventListener('click', open);
+  cv.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+}
+function viewPanel(g, idp, title, spec, N = 720, tag, after) {
+  const cv = el('canvas', {class: 'cv', id: `${idp}-cv`, tabindex: '0', role: 'button', 'aria-label': title});
+  const redraw = () => draw(cv, {...spec, mode: g.mode}, N);
+  wireCanvas(cv, () => openOverlay(title, spec, g, cv)); g.draws.push(redraw); redraw();
+  return el('div', {class: 'panel'}, el('div', {class: 'bar'}, el('strong', {text: title}), tag), cv, after);
+}
+let ovReturn = null, ovGroup = null;
+function openOverlay(title, spec, g, opener) {
+  const ov = $('#ov'), N = Math.max(360, Math.min(2400, Math.floor(Math.min(innerWidth - 24, innerHeight - 90) * Math.min(devicePixelRatio || 1, 2) / 6) * 6));
+  const cv = el('canvas', {id: 'ov-cv', 'aria-label': L('ov.click')});
+  closeOverlay(true); ovGroup = g;
+  g.ov = () => draw(cv, {...spec, mode: g.mode}, N);
+  cv.addEventListener('click', () => closeOverlay());
+  ov.textContent = ''; ov.setAttribute('aria-label', title);
+  ov.append(el('div', {class: 'bar'}, el('strong', {text: title}), g.bar('ov'), el('button', {type: 'button', class: 'btn', id: 'ov-close', text: L('ov.close'), onclick: () => closeOverlay()})), cv);
+  ov.hidden = false; ovReturn = opener; g.ov(); $('#ov-close').focus();
+}
+function closeOverlay(keepFocus) {
+  const ov = $('#ov'); ov.hidden = true; ov.textContent = ''; ov.classList.remove('gov');
+  if (ovGroup) { ovGroup.ov = null; ovGroup.bars = ovGroup.bars.filter(b => b.isConnected); ovGroup = null; }
+  if (!keepFocus) ovReturn?.focus();
+  ovReturn = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ov').hidden) closeOverlay(); });
+
+/* ---------- form helpers ---------- */
+const val = (f, n) => f.querySelector(`input[name="${n}"]:checked`)?.value ?? null;
+const vals = (f, n) => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
+const num = (f, n) => { const v = val(f, n); return v == null ? null : +v; };
+const setRadio = (f, n, v) => { if (v != null) for (const i of f.querySelectorAll(`input[name="${n}"]`)) i.checked = i.value === String(v); };
+const setChecks = (f, n, arr) => { for (const i of f.querySelectorAll(`input[name="${n}"]`)) i.checked = (arr || []).includes(i.value); };
+const errP = (idp, key) => el('p', {class: 'err', id: `${idp}-${key}-err`, role: 'alert', hidden: true});
+const field = (idp, key, title, hint) => el('fieldset', {class: 'q', id: `${idp}-${key}-q`}, el('legend', {text: title}), hint ? el('p', {class: 'hint', text: hint}) : null);
+function scale(idp, key, anch, o = {}) {
+  const fs = field(idp, key, L(key), o.hint ? L(key + '.h') : null), row = el('div', {class: 'scale'});
+  for (let v = o.from ?? 1; v <= (o.to ?? 5); v++)
+    row.append(el('label', {class: 'pill'}, el('input', {type: 'radio', id: `${idp}-${key}-${v}`, name: key, value: v}), el('span', {text: v})));
+  fs.append(row, el('ul', {class: 'anch'}, anch.map(v => el('li', {}, el('b', {text: v}), ' ' + L(`${key}.${v}`)))), errP(idp, key)); return fs;
+}
+function choice(idp, key, codes, o = {}) {
+  const type = o.type || 'radio', fs = field(idp, key, L(key), o.hint), list = el('div', {class: 'opts'});
+  for (const code of codes)
+    list.append(el('label', {class: 'opt'}, el('input', {type, id: `${idp}-${key}-${code}`, name: key, value: code}), el('span', {text: L(`${o.pre || key}.${code}`)})));
+  if (type === 'checkbox' && codes.includes('none')) list.addEventListener('change', e => {
+    if (!e.target.checked) return;
+    for (const i of list.querySelectorAll('input')) if (i !== e.target && (e.target.value === 'none' || i.value === 'none')) i.checked = false;
+  });
+  fs.append(list, errP(idp, key)); return fs;
+}
+const sel = (id, name, codes, pre, ph) => el('select', {id, name}, el('option', {value: '', text: ph}), codes.map(c => el('option', {value: c, text: L(pre + '.' + c)})));
+function check(f, idp, rules) {
+  for (const e of f.querySelectorAll('.err')) { e.hidden = true; e.textContent = ''; }
+  for (const x of f.querySelectorAll('.q.bad')) x.classList.remove('bad');
+  const bad = [];
+  for (const [key, ok, msg] of rules) if (!ok()) {
+    bad.push(key); const e = $(`#${idp}-${key}-err`, f); e.textContent = msg; e.hidden = false; $(`#${idp}-${key}-q`, f).classList.add('bad');
+  }
+  if (bad.length) { const x = $(`#${idp}-${bad[0]}-q`, f); x.scrollIntoView({block: 'center', behavior: smooth()}); x.querySelector('input,select,textarea')?.focus({preventScroll: true}); }
+  return !bad.length;
+}
+function skipBar(idp, onSkip) {
+  const reason = sel(`${idp}-skip-reason`, 'skipReason', ['cant_judge', 'sbs_wont_open', 'other'], 'skip', L('skip.reason'));
+  const btn = el('button', {type: 'button', class: 'btn', id: `${idp}-skip`, text: L('btn.skip'), onclick: () => {
+    if (!reason.value) { flash(L('v.skip'), true); reason.focus(); return; }
+    onSkip(reason.value);
+  }});
+  return el('div', {class: 'row'}, reason, btn);
+}
+function stamp(task, cur, fields) {
+  const old = docOf(cur.item), now = new Date().toISOString(), kind = {ent: 'entry', ref: 'reference', rank: 'ranking'}[task];
+  return {docId: cur.item.docId, kind, rater: S.rater, lang: S.lang, config: {...S.cfg}, ...fields, startedAt: old?.startedAt || cur.startedAt,
+    submittedAt: old?.submittedAt || now, updatedAt: now, seconds: (old?.seconds || 0) + Math.round((Date.now() - cur.t0) / 1000)};
+}
+function commit(task, cur, fields) {
+  const body = stamp(task, cur, fields);
+  S.data.ratings[body.docId] = body; persist(); updateHeader(); renderQueue(task);
+  flash(body.skipped ? L('skipped') : L('saved'));
+  const np = nextPending(task, body.docId);
+  if (np) showItem(task, np); else showDone(task);
+}
+const saveBtn = () => el('button', {type: 'submit', class: 'btn primary', id: 'submit', text: L('btn.save')});
+
+/* ---------- SBS graph view ---------- */
+const NS = 'http://www.w3.org/2000/svg', GW = 176, GH = 46;
+const GCATS = ['io', 'lib', 'blend', 'tone', 'xform', 'pp', 'fx', 'other'];
+const TONE = new Set(['levels', 'gradient', 'gradientmap', 'hsl', 'curve', 'uniform', 'grayscaleconversion', 'colorspace', 'channelshuffle', 'histogramscan', 'histogramrange', 'clamp', 'invert']);
+const XFORM = new Set(['transformation', 'warp', 'directionalwarp', 'blur', 'sharpen', 'emboss', 'mirror', 'distance', 'normal', 'edgedetect', 'nonuniformblur', 'motionblur', 'mosaic']);
+const gcat = n => n.kind === 'input' || n.kind === 'output' ? 'io' : n.kind === 'instance' ? 'lib' : n.kind !== 'filter' ? 'other'
+  : n.name === 'blend' ? 'blend' : n.name === 'pixelprocessor' ? 'pp' : n.name === 'fxmaps' ? 'fx' : TONE.has(n.name) ? 'tone' : XFORM.has(n.name) ? 'xform' : 'other';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const fmtv = v => Array.isArray(v) ? v.map(x => typeof x === 'number' ? +x.toFixed(4) : x).join(', ') : typeof v === 'number' ? +v.toFixed(4) : String(v);
+function layoutAuto(g) {
+  const ids = g.nodes.map(n => n.uid), pred = {}, succ = {};
+  for (const id of ids) { pred[id] = []; succ[id] = []; }
+  for (const e of g.edges) if (pred[e.to] && succ[e.from]) { pred[e.to].push(e.from); succ[e.from].push(e.to); }
+  const rank = {}, visiting = new Set();
+  const r = id => { if (id in rank) return rank[id]; if (visiting.has(id)) return 0; visiting.add(id); rank[id] = pred[id].length ? Math.max(...pred[id].map(r)) + 1 : 0; return rank[id]; };
+  ids.forEach(r);
+  const cols = []; for (const id of ids) (cols[rank[id]] ??= []).push(id);
+  const order = {}, setOrder = () => cols.forEach(c => c && c.forEach((id, i) => { order[id] = i; })); setOrder();
+  const bary = (id, nb) => nb[id].length ? nb[id].reduce((s, x) => s + order[x], 0) / nb[id].length : order[id];
+  for (let pass = 0; pass < 6; pass++) {
+    const nb = pass % 2 ? succ : pred, seq = pass % 2 ? [...cols].reverse() : cols;
+    for (const c of seq) if (c) { c.sort((a, b) => bary(a, nb) - bary(b, nb)); c.forEach((id, i) => { order[id] = i; }); }
+  }
+  const tall = Math.max(0, ...cols.map(c => c ? c.length : 0)), pos = {};
+  cols.forEach((c, x) => c && c.forEach((id, i) => { pos[id] = [x * 250, (i + (tall - c.length) / 2) * 80]; }));
+  return pos;
+}
+function layoutGui(g) {
+  const pos = {}, placed = g.nodes.filter(n => n.position); for (const n of placed) pos[n.uid] = n.position;
+  const xs = placed.map(n => n.position[0]), ys = placed.map(n => n.position[1]), midY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  let k = 0; for (const n of g.nodes) if (!n.position) pos[n.uid] = [n.kind === 'output' ? Math.max(...xs) + 250 : Math.min(...xs) - 250, midY + (k++) * 80];
+  return pos;
+}
+const canGui = g => g.nodes.length && g.nodes.filter(n => n.position).length * 2 >= g.nodes.length;
+function liveSet(g) {
+  const up = {}; for (const e of g.edges) (up[e.to] ??= []).push(e.from);
+  const live = new Set(), st = g.nodes.filter(n => n.kind === 'output').map(n => n.uid);
+  while (st.length) { const id = st.pop(); if (!live.has(id)) { live.add(id); st.push(...(up[id] || [])); } }
+  return live;
+}
+const loadGraph = id => S.graphs[id] ||= fetch(`graph/${id}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(e => { delete S.graphs[id]; throw e; });
+function warnText(w, g) {
+  const byUid = Object.fromEntries(g.nodes.map(n => [n.uid, n.name])), name = byUid[w.node] || w.node || '';
+  if (w.code === 'unused_input') return L('g.w.unused_input', {name: /Exposed parameter (.+) is not used/.exec(w.message)?.[1] || ''});
+  return T.en['g.w.' + w.code] ? L('g.w.' + w.code, {name}) : w.message;
+}
+function makeGraph(data, o = {}) {
+  const g = data.graphs?.[0], px = o.big ? 'gb' : 'g';
+  if (!g) return el('p', {class: 'muted', text: L('g.error') + 'no graph'});
+  const st = {mode: o.mode || 'auto', sel: o.sel || null, view: {x: 0, y: 0, k: 1}, moved: false};
+  const canG = canGui(g); if (st.mode === 'gui' && !canG) st.mode = 'auto';
+  const byUid = Object.fromEntries(g.nodes.map(n => [n.uid, n])), live = liveSet(g), ins = {};
+  for (const e of g.edges) (ins[e.to] ??= []).push(e);
+  const svg = document.createElementNS(NS, 'svg'), vp = document.createElementNS(NS, 'g');
+  svg.setAttribute('class', 'gsvg'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', L('g.title')); svg.append(vp);
+  const side = el('div', {class: 'gside', id: px + '-side'});
+  const apply = () => vp.setAttribute('transform', `translate(${st.view.x},${st.view.y}) scale(${st.view.k})`);
+  const fit = () => {
+    const b = vp.getBBox(), r = svg.getBoundingClientRect(); if (!b.width || !r.width) return;
+    const k = Math.min(1.4, (r.width - 40) / b.width, (r.height - 40) / b.height);
+    st.view.k = k; st.view.x = (r.width - b.width * k) / 2 - b.x * k; st.view.y = (r.height - b.height * k) / 2 - b.y * k; apply();
+  };
+  const neighbours = () => { const s = new Set([st.sel]); for (const e of g.edges) { if (e.from === st.sel) s.add(e.to); if (e.to === st.sel) s.add(e.from); } return s; };
+  const highlight = () => {
+    const near = st.sel ? neighbours() : null;
+    for (const x of vp.querySelectorAll('.gedge')) { const hot = !!st.sel && (x.dataset.a === st.sel || x.dataset.b === st.sel); x.classList.toggle('hot', hot); x.classList.toggle('dim', !!st.sel && !hot); }
+    for (const x of vp.querySelectorAll('.gnode')) { x.classList.toggle('sel', x.dataset.uid === st.sel); x.classList.toggle('dim', !!near && !near.has(x.dataset.uid)); }
+  };
+  const draw = () => {
+    const gui = st.mode === 'gui', pos = gui ? layoutGui(g) : layoutAuto(g); let html = '';
+    if (gui) for (const f of g.frames) if (f.position && f.size) {
+      const [w, h] = f.size.split(' ').map(Number);
+      html += `<g class="gframe"><rect x="${f.position[0]}" y="${f.position[1]}" width="${w}" height="${h}" rx="6"/><text x="${f.position[0] + 8}" y="${f.position[1] + 18}">${esc(f.title)}</text></g>`;
+    }
+    for (const e of g.edges) {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) continue;
+      const list = ins[e.to], i = list.indexOf(e), py = b[1] + GH * (i + 1) / (list.length + 1);
+      const x1 = a[0] + GW, y1 = a[1] + GH / 2, x2 = b[0], dx = Math.max(40, Math.abs(x2 - x1) / 2);
+      html += `<path class="gedge" data-a="${esc(e.from)}" data-b="${esc(e.to)}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${py} ${x2},${py}"/>`;
+      if (list.length > 1) html += `<text class="gport" x="${x2 - 4}" y="${py - 3}" text-anchor="end">${esc(e.to_input)}</text>`;
+    }
+    for (const n of g.nodes) {
+      const p = pos[n.uid]; if (!p) continue;
+      const c = gcat(n), badge = n.steps && (c === 'pp' || c === 'fx') ? L('g.steps', {n: n.steps}) : '';
+      html += `<g class="gnode c-${c}${live.has(n.uid) ? '' : ' dead'}" data-uid="${esc(n.uid)}" transform="translate(${p[0]},${p[1]})"><rect width="${GW}" height="${GH}"/>`
+        + `<text x="10" y="19">${esc(n.name).slice(0, 24)}</text><text class="gsub" x="10" y="35">${esc(L('g.cat.' + c)).slice(0, 26)}</text>`
+        + (badge ? `<rect class="gbadge" x="${GW - 62}" y="${GH - 20}" width="56" height="15" rx="7"/><text class="gbadget" x="${GW - 34}" y="${GH - 9}" text-anchor="middle">${esc(badge)}</text>` : '') + '</g>';
+    }
+    vp.innerHTML = html;
+    for (const x of vp.querySelectorAll('.gnode')) x.addEventListener('click', ev => { ev.stopPropagation(); if (!st.moved) select(x.dataset.uid); });
+    highlight();
+  };
+  const chip = (k, v) => `<span class="chip">${esc(L(k))} <b>${esc(v)}</b></span>`;
+  const table = (title, obj) => `<h4>${esc(title)}</h4><table class="gt">${Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td></tr>`).join('') || `<tr><td colspan="2" class="muted">${esc(L('g.none'))}</td></tr>`}</table>`;
+  const nm = uid => byUid[uid]?.name ?? uid;
+  const detail = () => {
+    const n = byUid[st.sel]; if (!n) return `<p class="muted small">${esc(L('g.d.hint'))}</p>`;
+    const counts = {}; for (const p of n.params) if (p.dynamic) for (const f of p.functions) counts[f] = (counts[f] || 0) + 1;
+    const fl = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ×${v}`).join(', ');
+    const rows = n.params.map(p => `<tr><td>${esc(p.name)}</td><td>${p.dynamic ? `<span class="dyn">ƒ ${esc(L('g.d.fn', {n: p.functions.length}))}</span>${p.refs.length ? `<br>${esc(L('g.d.reads'))} ${esc(p.refs.join(', '))}` : ''}` : esc(fmtv(p.value))}</td></tr>`).join('');
+    const from = g.edges.filter(e => e.to === n.uid).map(e => `<tr><td>${esc(e.to_input)}</td><td>${esc(nm(e.from))}</td></tr>`).join('');
+    const to = g.edges.filter(e => e.from === n.uid).map(e => `<tr><td>${esc(nm(e.to))}</td><td>${esc(e.to_input)}</td></tr>`).join('');
+    return `<div class="gdetail"><h3>${esc(n.name)}</h3><div class="muted small">${esc(L('g.cat.' + gcat(n)))}${n.steps ? ' · ' + esc(L('g.steps', {n: n.steps})) : ''}${live.has(n.uid) ? '' : ' · ' + esc(L('g.d.dead'))}${n.path ? `<br>${esc(L('g.d.path'))}: ${esc(n.path)}` : ''}</div>`
+      + (fl ? `<h4>${esc(L('g.d.funcs'))}</h4><p class="small">${fl}</p>` : '')
+      + `<h4>${esc(L('g.d.params'))}</h4><table class="gt">${rows || `<tr><td colspan="2" class="muted">${esc(L('g.d.default'))}</td></tr>`}</table>`
+      + `<h4>${esc(L('g.d.in'))}</h4><table class="gt">${from || `<tr><td colspan="2" class="muted">${esc(L('g.none'))}</td></tr>`}</table>`
+      + `<h4>${esc(L('g.d.out'))}</h4><table class="gt">${to || `<tr><td colspan="2" class="muted">${esc(L('g.none'))}</td></tr>`}</table></div>`;
+  };
+  const summary = () => {
+    const s = g.stats, sum = a => a.reduce((t, n) => t + (n.steps || 0), 0);
+    const pp = g.nodes.filter(n => gcat(n) === 'pp'), fx = g.nodes.filter(n => gcat(n) === 'fx');
+    const chips = chip('g.c.nodes', s.nodes) + chip('g.c.edges', s.edges) + chip('g.c.filters', s.kinds.filter || 0) + chip('g.c.lib', s.kinds.instance || 0)
+      + chip('g.c.pp', `${pp.length} · ${L('g.steps', {n: sum(pp)})}`) + chip('g.c.fx', `${fx.length} · ${L('g.steps', {n: sum(fx)})}`)
+      + chip('g.c.fn', s.dynamic_params) + chip('g.c.exp', g.inputs.length) + chip('g.c.warn', g.warnings.length);
+    const warns = g.warnings.length ? `<ul class="gwarn">${g.warnings.map(w => `<li>${esc(warnText(w, g))}</li>`).join('')}</ul>` : `<p class="small muted">${esc(L('g.w.none'))}</p>`;
+    const exposed = g.inputs.map(i => `<tr><td>${esc(i.label || i.identifier)}<br><span class="muted small">${esc(i.type)}</span></td><td>${i.default == null ? '—' : esc(fmtv(i.default))}</td></tr>`).join('')
+      || `<tr><td colspan="2" class="muted">${esc(L('g.none'))}</td></tr>`;
+    return `<div class="chips">${chips}</div>` + (data.graphs.length > 1 ? `<p class="small muted">${esc(L('g.multi', {n: data.graphs.length}))}</p>` : '')
+      + `<div class="gcols"><div><h4>${esc(L('g.w'))}</h4>${warns}${table(L('g.t.filters'), s.filters)}${table(L('g.t.lib'), s.instances)}</div>`
+      + `<div><h4>${esc(L('g.t.exposed', {n: g.inputs.length}))}</h4><table class="gt">${exposed}</table></div></div>`;
+  };
+  const renderSide = () => { side.innerHTML = detail() + summary(); };
+  const select = uid => { st.sel = uid; highlight(); renderSide(); };
+  const btn = (id, key, fn, pressed) => el('button', {type: 'button', class: 'btn', id: `${px}-${id}`, text: L(key), onclick: fn, 'aria-pressed': pressed == null ? null : String(pressed)});
+  const setMode = m => { st.mode = m; bAuto.setAttribute('aria-pressed', String(m === 'auto')); bGui.setAttribute('aria-pressed', String(m === 'gui')); draw(); fit(); };
+  const bAuto = btn('auto', 'g.auto', () => setMode('auto'), st.mode === 'auto'), bGui = btn('gui', 'g.gui', () => setMode('gui'), st.mode === 'gui');
+  bGui.disabled = !canG;
+  const tools = el('div', {class: 'gtools'}, btn('fit', 'g.fit', fit), bAuto, bGui, o.big ? null : btn('expand', 'g.expand', () => openGraphOverlay(data, st, $(`#${px}-expand`))));
+  const legend = el('div', {class: 'glegend'}, GCATS.map(c => el('span', {class: `gleg c-${c}`}, el('i'), L('g.cat.' + c))));
+  const stage = el('div', {class: 'gstage'}, svg);
+  // pan, zoom, deselect
+  let drag = null;
+  svg.addEventListener('pointerdown', ev => {
+    if (ev.button) return; drag = {x: ev.clientX, y: ev.clientY, vx: st.view.x, vy: st.view.y}; st.moved = false; svg.classList.add('drag');
+    const move = e2 => { const dx = e2.clientX - drag.x, dy = e2.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) st.moved = true; if (st.moved) { st.view.x = drag.vx + dx; st.view.y = drag.vy + dy; apply(); } };
+    const up = () => { drag = null; svg.classList.remove('drag'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); setTimeout(() => { st.moved = false; }); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+  svg.addEventListener('click', () => { if (!st.moved && st.sel) select(null); });
+  svg.addEventListener('wheel', ev => {
+    ev.preventDefault(); const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, k = st.view.k;
+    const k2 = Math.min(4, Math.max(0.05, k * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    st.view.x = mx - (mx - st.view.x) * k2 / k; st.view.y = my - (my - st.view.y) * k2 / k; st.view.k = k2; apply();
+  }, {passive: false});
+  draw(); renderSide();
+  const root = el('div', {class: 'gv' + (o.big ? ' big' : ''), id: px + '-view'}, el('div', {class: 'gmain'}, tools, legend, stage), side);
+  const ro = new ResizeObserver(() => { if (svg.getBoundingClientRect().width) { ro.disconnect(); fit(); } }); ro.observe(svg);
+  return root;
+}
+function openGraphOverlay(data, st, opener) {
+  closeOverlay(true);
+  const ov = $('#ov'); ov.textContent = ''; ov.classList.add('gov'); ov.setAttribute('aria-label', L('g.title'));
+  ov.append(el('div', {class: 'bar'}, el('strong', {text: L('g.title')}), el('button', {type: 'button', class: 'btn', id: 'ov-close', text: L('ov.close'), onclick: () => closeOverlay()})),
+    makeGraph(data, {big: true, mode: st.mode, sel: st.sel}));
+  ov.hidden = false; ovReturn = opener; $('#ov-close').focus();
+}
+
+/* ---------- entry sheet ---------- */
+const FLAGS_A = ['aliasing', 'banding', 'flat', 'broken', 'none'], FLAGS_B = ['pixel', 'fxmap', 'duplicated', 'dead', 'baked', 'none'];
+const ASPECTS = ['structure', 'colour', 'detail', 'tiling', 'artifact', 'graph'], JUDGE = ['error_major', 'error_minor', 'ok_tiling', 'ok_simplification'];
+function diffRow(i) {
+  const idp = `e-c4-${i}`;
+  const judge = sel(`${idp}-judgement`, 'judgement', JUDGE, 'jdg', L('c4.judgement')), fix = el('input', {type: 'text', id: `${idp}-fix`, name: 'fix', disabled: true, placeholder: L('c4.fixPh')});
+  judge.addEventListener('change', () => { const err = judge.value.startsWith('error'); fix.disabled = !err; if (!err) fix.value = ''; });
+  return el('div', {class: 'diff', id: `${idp}-row`},
+    el('label', {}, L('c4.aspect'), sel(`${idp}-aspect`, 'aspect', ASPECTS, 'asp', L('c4.aspect'))),
+    el('label', {}, L('c4.where'), el('input', {type: 'text', id: `${idp}-where`, name: 'where', placeholder: L('c4.wherePh')})),
+    el('label', {}, L('c4.judgement'), judge), el('label', {}, L('c4.fix'), fix));
+}
+function entryForm(cur) {
+  const e = cur.item.entry, idp = 'e', old = docOf(cur.item), f = el('form', {class: 'rate', id: 'e-form', novalidate: true});
+  f.append(el('h3', {text: L('partA')}),
+    scale(idp, 'a1', [1, 3, 5]), scale(idp, 'a2', [1, 3, 5], {hint: true}), scale(idp, 'a3', [1, 3, 5]), scale(idp, 'a4', [1, 3, 5]),
+    choice(idp, 'a5', FLAGS_A, {type: 'checkbox'}),
+    el('h3', {text: L('partT')}));
+  const na = el('input', {type: 'checkbox', id: 'e-tile-na', name: 'tileNA'}), t1 = scale(idp, 't1', [1, 3, 5]), t2 = scale(idp, 't2', [1, 3, 5]);
+  f.append(el('label', {class: 'opt'}, na, el('span', {text: L('tilena')})), t1, t2, el('h3', {text: L('partB')}));
+  const bad = el('input', {type: 'checkbox', id: 'e-sbs-bad', name: 'sbsBad'});
+  const bq = ['b1', 'b2', 'b3', 'b4'].map(k => scale(idp, k, [1, 3, 5])), b5 = choice(idp, 'b5', FLAGS_B, {type: 'checkbox'}), bBox = el('div', {id: 'e-b-box'}, bq, b5);
+  const lock = (fs, on) => {
+    fs.classList.toggle('off', on);
+    for (const i of fs.querySelectorAll('input')) { i.disabled = on; if (on) i.checked = false; }
+    for (const x of fs.querySelectorAll('.err')) x.hidden = true;
+  };
+  const sync = () => { for (const fs of [bq[0], bq[1], bq[2], b5]) lock(fs, bad.checked); lock(bq[3], bad.checked || na.checked); lock(t1, na.checked); lock(t2, na.checked); };
+  bad.addEventListener('change', sync); na.addEventListener('change', sync);
+  f.append(el('label', {class: 'opt'}, bad, el('span', {text: L('sbsbad')})), bBox);
+  const diffs = el('div', {id: 'e-c4'}, diffRow(1));
+  const add = el('button', {type: 'button', class: 'btn', id: 'e-c4-add', text: L('c4.add'), onclick: () => addRow()});
+  const addRow = () => { const n = diffs.children.length + 1; if (n > 3) return; diffs.append(diffRow(n)); if (n >= 3) add.hidden = true; };
+  const c4 = field(idp, 'c4', L('c4')); c4.append(diffs, add, errP(idp, 'c4'));
+  f.append(el('h3', {text: L('partC')}),
+    choice(idp, 'c1', ['deliverable', 'minor', 'major', 'unusable']), scale(idp, 'c2', [0, 10], {from: 0, to: 10}),
+    choice(idp, 'c3', ['stop', 'tune', 'module', 'simplify', 'tiling', 'restart']), c4, choice(idp, 'c5', ['low', 'medium', 'high']));
+  const skip = skipBar(idp, reason => commit('ent', cur, {entryId: e.id, stem: e.stem, final: e.final, repeatOf: null, skipped: true, skipReason: reason}));
+  f.append(el('div', {class: 'actions'}, skip, saveBtn()));
+  if (old && !old.skipped) {
+    for (const k of ['a1', 'a2', 'a3', 'a4', 't1', 't2', 'c1', 'c2', 'c3', 'c5']) setRadio(f, k, old[k]);
+    if (old.tileNA) { na.checked = true; sync(); }
+    setChecks(f, 'a5', old.a5);
+    if (old.sbsOpens === false) { bad.checked = true; sync(); }
+    else { for (const k of ['b1', 'b2', 'b3', 'b4']) setRadio(f, k, old[k]); setChecks(f, 'b5', old.b5); }
+    (old.c4 || []).forEach((r, i) => {
+      if (i) addRow();
+      const row = diffs.children[i]; if (!row) return;
+      $('[name=aspect]', row).value = r.aspect || ''; $('[name=where]', row).value = r.where || '';
+      const j = $('[name=judgement]', row); j.value = r.judgement || ''; j.dispatchEvent(new Event('change')); $('[name=fix]', row).value = r.fix || '';
+    });
+  }
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const sbsBad = bad.checked, tileNA = na.checked, rows = [...diffs.children].map(r => ({aspect: $('[name=aspect]', r).value, where: $('[name=where]', r).value.trim(),
+      judgement: $('[name=judgement]', r).value, fix: $('[name=fix]', r).value.trim()})).filter(r => r.aspect || r.where || r.judgement || r.fix);
+    const keys = ['a1', 'a2', 'a3', 'a4', ...(tileNA ? [] : ['t1', 't2']), ...(sbsBad ? [] : ['b1', 'b2', 'b3']), ...(sbsBad || tileNA ? [] : ['b4']), 'c1', 'c2', 'c3', 'c5'];
+    const rules = keys.map(k => [k, () => val(f, k) != null, L('v.answer')]);
+    rules.push(['c4', () => rows.every(r => r.aspect && r.judgement), L('v.c4')]);
+    rules.sort((a, b) => ($(`#e-${a[0]}-q`, f).compareDocumentPosition($(`#e-${b[0]}-q`, f)) & 4 ? -1 : 1));
+    if (!check(f, idp, rules)) return;
+    commit('ent', cur, {entryId: e.id, stem: e.stem, final: e.final, inSampleAtRating: included(e), repeatOf: null,
+      a1: num(f, 'a1'), a2: num(f, 'a2'), a3: num(f, 'a3'), a4: num(f, 'a4'), a5: vals(f, 'a5'), tileNA, t1: tileNA ? null : num(f, 't1'), t2: tileNA ? null : num(f, 't2'), sbsOpens: !sbsBad,
+      b1: sbsBad ? null : num(f, 'b1'), b2: sbsBad ? null : num(f, 'b2'), b3: sbsBad ? null : num(f, 'b3'), b4: sbsBad || tileNA ? null : num(f, 'b4'), b5: sbsBad ? null : vals(f, 'b5'),
+      c1: val(f, 'c1'), c2: num(f, 'c2'), c3: val(f, 'c3'), c4: rows, c5: val(f, 'c5')});
+  });
+  return f;
+}
+function entryViews(cur) {
+  const e = cur.item.entry, g = viewGroup();
+  const imgs = el('div', {class: 'imgs'}, viewPanel(g, 'e-ref', L('ref.title'), {kind: 'ref', stem: e.stem}), viewPanel(g, 'e-render', L('render.title'), {kind: 'render', entry: e, stem: e.stem}));
+  const gbox = el('div', {class: 'gbox', id: 'e-gbox', hidden: true}), tog = el('button', {type: 'button', class: 'btn', id: 'e-gtoggle', text: L('g.show'), style: 'margin-left:auto'});
+  const views = el('div', {class: 'views'}, el('div', {class: 'tools'}, g.bar('e'), tog), imgs, gbox,
+    el('div', {class: 'tools'}, el('a', {class: 'btn', id: 'e-dl', href: `sbs/${e.id}.sbs`, download: `${e.id}.sbs`, text: L('dl.sbs')}), el('span', {class: 'mono small muted', id: 'e-id', text: 'ID ' + e.id})),
+    el('p', {class: 'hint', text: L('g.hint')}));
+  let shown = false, loaded = false;
+  tog.addEventListener('click', () => {
+    shown = !shown; imgs.hidden = shown; gbox.hidden = !shown; tog.textContent = L(shown ? 'g.images' : 'g.show');
+    for (const b of g.bars) for (const x of b.children) x.disabled = shown;
+    views.closest('.sheet')?.classList.toggle('gmode', shown);
+    if (shown && !loaded) {
+      loaded = true; gbox.textContent = L('g.loading');
+      loadGraph(e.id).then(d => { gbox.textContent = ''; if (d.error) { loaded = false; gbox.append(el('p', {class: 'err', text: L('g.error') + d.error})); } else gbox.append(makeGraph(d)); })
+        .catch(x => { loaded = false; gbox.textContent = ''; gbox.append(el('p', {class: 'err', text: L('g.error') + x.message})); });
+    }
+  });
+  return views;
+}
+
+/* ---------- reference sheet ---------- */
+function refViews(stem) {
+  const g = viewGroup();
+  return el('div', {class: 'views'}, el('div', {class: 'tools'}, g.bar('k')), viewPanel(g, 'k-ref', L('ref.title') + ' ' + stem, {kind: 'ref', stem}));
+}
+function refForm(cur) {
+  const stem = cur.item.stem, idp = 'k', old = docOf(cur.item), f = el('form', {class: 'rate', id: 'k-form', novalidate: true});
+  const r2 = el('textarea', {id: 'k-r2', name: 'r2', placeholder: L('r2.ph'), 'aria-label': L('r2')});
+  const r3 = choice(idp, 'r3', ['phase', 'count', 'angle', 'scale', 'remove', 'other'], {type: 'checkbox'});
+  const other = el('input', {type: 'text', id: 'k-r3-text', name: 'r3text', placeholder: L('r3.otherPh')}); r3.insertBefore(other, r3.querySelector('.err'));
+  const r2q = field(idp, 'r2', L('r2'), L('r2.h')); r2q.append(r2, errP(idp, 'r2'));
+  f.append(choice(idp, 'r1', ['seamless', 'crop', 'extendable', 'nonrepeating']), r2q, r3, scale(idp, 'r4', [1, 5]));
+  const skip = skipBar(idp, reason => commit('ref', cur, {stem, skipped: true, skipReason: reason}));
+  f.append(el('div', {class: 'actions'}, skip, saveBtn()));
+  if (old && !old.skipped) { setRadio(f, 'r1', old.r1); r2.value = (old.r2 || []).join('\n'); setChecks(f, 'r3', old.r3); other.value = old.r3other || ''; setRadio(f, 'r4', old.r4); }
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const lines = r2.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    if (!check(f, idp, [['r1', () => val(f, 'r1') != null, L('v.choose')], ['r2', () => lines.length <= 5, L('v.lines')], ['r4', () => val(f, 'r4') != null, L('v.answer')]])) return;
+    commit('ref', cur, {stem, r1: val(f, 'r1'), r2: lines, r3: vals(f, 'r3'), r3other: other.value.trim(), r4: num(f, 'r4')});
+  });
+  return f;
+}
+
+/* ---------- ranking sheet ---------- */
+function rankSheet(cur) {
+  const stem = cur.item.stem, idp = 'q', old = docOf(cur.item), all = finalsOf(stem), byId = Object.fromEntries(all.map(e => [e.id, e]));
+  const finals = old?.order?.length === all.length && old.order.every(id => byId[id]) ? old.order.map(id => byId[id])
+    : [...all].sort((a, b) => h(S.rater + ':' + a.id) - h(S.rater + ':' + b.id));
+  const n = finals.length, f = el('form', {class: 'rate', id: 'q-form', novalidate: true}), grid = el('div', {class: 'rankgrid'});
+  const g = viewGroup();
+  grid.append(viewPanel(g, 'q-ref', L('rank.ref'), {kind: 'ref', stem}, 480));
+  finals.forEach((e, i) => {
+    const letter = String.fromCharCode(65 + i), key = 'rank-' + e.id;
+    const select = el('select', {id: `q-${key}`, name: key}, el('option', {value: '', text: '-'}), Array.from({length: n}, (_, r) => el('option', {value: r + 1, text: r + 1})));
+    if (old?.ranks?.[e.id]) select.value = String(old.ranks[e.id]);
+    const q = el('div', {class: 'q', id: `q-${key}-q`}, el('label', {for: `q-${key}`, text: L('rank.rank')}), ' ', select, errP('q', key));
+    grid.append(viewPanel(g, `q-${e.id}`, L('rank.cand', {l: letter}), {kind: 'render', entry: e, stem}, 480, el('span', {class: 'mono small muted', text: e.id}), q));
+  });
+  const note = el('textarea', {id: 'q-note', name: 'note', placeholder: L('rank.notePh'), style: 'min-height:56px'}); note.value = old?.note || '';
+  const skip = skipBar(idp, reason => commit('rank', cur, {stem, skipped: true, skipReason: reason}));
+  f.append(el('p', {class: 'hint', text: L('rank.p')}), el('div', {class: 'tools', style: 'margin-bottom:8px'}, g.bar('q')), grid, el('label', {for: 'q-note', text: L('rank.note')}), note, el('div', {class: 'actions'}, skip, saveBtn()));
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    if (!check(f, idp, finals.map(e => ['rank-' + e.id, () => $(`#q-rank-${e.id}`, f).value !== '', L('v.rank')]))) return;
+    const ranks = {}; finals.forEach(e => { ranks[e.id] = +$(`#q-rank-${e.id}`, f).value; });
+    commit('rank', cur, {stem, order: finals.map(e => e.id), ranks, note: note.value.trim()});
+  });
+  return el('div', {class: 'card'}, el('h2', {text: L('rank.h')}), f);
+}
+
+/* ---------- queue and task view ---------- */
+function renderQueue(task) {
+  const ui = S.ui[task]; if (!ui) return;
+  const q = queueOf(task), box = ui.queue, filter = S.filter[task] || 'all', handled = q.filter(i => statusOf(i) !== 'pending').length;
+  const open = box.open; box.textContent = '';
+  box.append(el('summary', {class: 'num', text: `${L('queue')} (${handled}/${q.length})`}));
+  box.append(el('div', {class: 'pbar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': q.length, 'aria-valuenow': handled}, el('span', {style: `width:${q.length ? handled / q.length * 100 : 0}%`})));
+  box.append(el('div', {class: 'chips'}, ['all', 'pending', 'done'].map(k => el('button', {type: 'button', id: `${task}-chip-${k}`, 'aria-pressed': String(filter === k), text: L('q.' + k),
+    onclick: () => { S.filter[task] = k; renderQueue(task); }}))));
+  const rows = q.map((it, i) => [it, i]).filter(([it]) => filter === 'all' || (filter === 'pending' ? statusOf(it) === 'pending' : statusOf(it) !== 'pending'));
+  const list = el('ul', {class: 'qlist'});
+  for (const [it, i] of rows) {
+    const st = statusOf(it), d = docOf(it);
+    const label = st === 'pending' ? L('st.pending') : st === 'skipped' ? L('st.skipped') : (d.c1 ? L('c1s.' + d.c1) : L('st.done'));
+    const src = task === 'ent' ? `img/${it.id}.webp` : S.b.stems[it.stem].ref;
+    list.append(el('li', {}, el('button', {type: 'button', class: 'qrow', id: `${task}-q-${it.id}`, 'aria-current': String(it.docId === S.pos[task]), onclick: () => showItem(task, it.docId)},
+      el('span', {class: 'num muted small', text: i + 1}), el('img', {src, alt: '', loading: 'lazy'}), el('span', {class: 'mono small', text: it.id}), el('span', {class: 'st' + (st === 'done' ? ' done' : ''), text: label}))));
+  }
+  box.append(rows.length ? list : el('p', {class: 'muted small', text: L('q.empty')}));
+  box.open = open;
+}
+function openTask(task) {
+  const box = $('#p-' + task); box.textContent = '';
+  if (!S.rater) { gate(box); return; }
+  const q = queueOf(task);
+  if (!q.length) { box.append(el('div', {class: 'card'}, el('p', {text: L('q.none')}))); S.ui[task] = null; return; }
+  const queue = el('details', {class: 'queue', id: task + '-queue'}); queue.open = innerWidth >= 1100;
+  const main = el('div', {class: 'main', id: task + '-main'});
+  box.append(el('div', {class: 'tl'}, queue, main)); S.ui[task] = {queue, main};
+  const start = q.find(i => i.docId === S.pos[task])?.docId || nextPending(task, null) || q[0].docId;
+  showItem(task, start, true);
+}
+function showDone(task) {
+  const ui = S.ui[task]; ui.main.textContent = ''; S.pos[task] = null; renderQueue(task);
+  ui.main.append(el('div', {class: 'card', id: task + '-done'}, el('h2', {text: L('done.h')}), el('p', {class: 'muted', text: L('done.p')}),
+    el('button', {type: 'button', class: 'btn', id: task + '-review', text: L('done.review'), onclick: () => showItem(task, queueOf(task)[0].docId)})));
+}
+function showItem(task, docId, quiet) {
+  const ui = S.ui[task], q = queueOf(task), idx = q.findIndex(i => i.docId === docId);
+  if (idx < 0) { showDone(task); return; }
+  const item = q[idx]; S.pos[task] = docId; renderQueue(task);
+  const cur = {item, startedAt: new Date().toISOString(), t0: Date.now()}, main = ui.main; main.textContent = '';
+  const np = nextPending(task, docId);
+  main.append(el('div', {class: 'nav'},
+    el('button', {type: 'button', class: 'btn', id: task + '-prev', text: '‹ ' + L('nav.prev'), disabled: idx === 0, onclick: () => showItem(task, q[idx - 1].docId)}),
+    el('span', {class: 'num small muted', text: L('nav.pos', {i: idx + 1, n: q.length})}),
+    el('button', {type: 'button', class: 'btn', id: task + '-next', text: L('nav.next') + ' ›', disabled: idx === q.length - 1, onclick: () => showItem(task, q[idx + 1].docId)}),
+    el('button', {type: 'button', class: 'btn', id: task + '-nextp', text: L('nav.pending'), disabled: !np, onclick: () => showItem(task, np)})));
+  if (docOf(item)) main.append(el('div', {class: 'notice', id: task + '-edit'}, L('edit.note')));
+  if (task === 'ent') main.append(el('div', {class: 'sheet two'}, entryViews(cur), el('div', {class: 'card'}, entryForm(cur))));
+  else if (task === 'ref') main.append(el('div', {class: 'sheet two'}, refViews(item.stem), el('div', {class: 'card'}, refForm(cur))));
+  else main.append(rankSheet(cur));
+  if (!quiet) main.scrollIntoView({block: 'start', behavior: 'auto'});
+}
+
+/* ---------- gate ---------- */
+function gate(box) {
+  const f = el('form', {class: 'gate', id: 'w-form', novalidate: true});
+  const last = lsGet(skey('last'));
+  const rs = Array.from({length: S.cfg.raters}, (_, i) => 'R' + (i + 1));
+  const who = field('w', 'rater', L('gate.rater')), row = el('div', {class: 'scale'});
+  for (const r of rs) row.append(el('label', {class: 'pill'}, el('input', {type: 'radio', id: `w-rater-${r}`, name: 'rater', value: r}), el('span', {text: r})));
+  who.append(row, errP('w', 'rater'));
+  const years = choice('w', 'years', ['<1', '1-3', '3-5', '>5'], {pre: 'years'}), domain = choice('w', 'domain', ['games', 'film_vfx', 'archviz', 'product', 'other']);
+  const fill = r => { const p = loadData(r)?.profile; if (p) { setRadio(f, 'years', p.years); setRadio(f, 'domain', p.domain); } };
+  row.addEventListener('change', () => fill(val(f, 'rater')));
+  f.append(el('h2', {text: L('gate.h')}), el('p', {class: 'muted', text: L('gate.p')}), who, el('h3', {text: L('prof.h')}), years, domain,
+    el('div', {class: 'actions'}, el('span'), el('button', {type: 'submit', class: 'btn primary', id: 'w-go', text: L('gate.go')})));
+  if (last && rs.includes(last)) { setRadio(f, 'rater', last); fill(last); }
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    if (!check(f, 'w', [['rater', () => val(f, 'rater') != null, L('v.choose')], ['years', () => val(f, 'years') != null, L('v.choose')], ['domain', () => val(f, 'domain') != null, L('v.choose')]])) return;
+    const r = val(f, 'rater'), data = loadData(r) || freshData();
+    data.profile = {years: val(f, 'years'), domain: val(f, 'domain'), createdAt: data.profile?.createdAt || new Date().toISOString()};
+    S.rater = r; S.data = data; S.pos = {}; storeData(r, data); lsSet(skey('last'), r);
+    renderAll();
+  });
+  box.append(el('div', {class: 'card'}, f));
+}
+
+/* ---------- export ---------- */
+const q = v => { if (v == null) return ''; if (Array.isArray(v)) v = v.join(';'); v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const toCsv = (cols, rows) => '﻿' + [cols.join(','), ...rows.map(r => cols.map(c => q(r[c])).join(','))].join('\r\n') + '\r\n';
+const COMMON = ['startedAt', 'submittedAt', 'updatedAt', 'seconds'];
+const C4 = [1, 2, 3].flatMap(i => ['aspect', 'where', 'judgement', 'fix'].map(k => `c4_${i}_${k}`));
+const docs = kind => Object.values(S.data.ratings).filter(d => d.kind === kind).sort((a, b) => a.docId.localeCompare(b.docId));
+const EXPORTS = {
+  'entries.csv': () => toCsv(['rater', 'docId', 'entryId', 'stem', 'final', 'repeatOf', 'skipped', 'skipReason', 'a1', 'a2', 'a3', 'a4', 'a5', 'tileNA', 't1', 't2', 'sbsOpens', 'b1', 'b2', 'b3', 'b4', 'b5', 'c1', 'c2', 'c3', ...C4, 'c5', ...COMMON, 'inSampleAtRating', 'lang'],
+    docs('entry').map(d => { const r = {...d}; (d.c4 || []).slice(0, 3).forEach((x, i) => { for (const k of ['aspect', 'where', 'judgement', 'fix']) r[`c4_${i + 1}_${k}`] = x[k]; }); return r; })),
+  'references.csv': () => toCsv(['rater', 'docId', 'stem', 'skipped', 'skipReason', 'r1', 'r2', 'r3', 'r3other', 'r4', ...COMMON, 'lang'], docs('reference').map(d => ({...d, r2: (d.r2 || []).join(' | ')}))),
+  'rankings.csv': () => {
+    const rows = [];
+    for (const d of docs('ranking')) {
+      if (!d.order) rows.push(d);
+      else d.order.forEach((e, i) => rows.push({...d, entryId: e, shownAs: String.fromCharCode(65 + i), rank: d.ranks?.[e]}));
+    }
+    return toCsv(['rater', 'docId', 'stem', 'entryId', 'shownAs', 'rank', 'note', 'skipped', 'skipReason', ...COMMON, 'lang'], rows);
+  }
+};
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = el('a', {href: url, download: name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function exportJson() {
+  const d = new Date(), p = n => String(n).padStart(2, '0'), stampStr = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  const body = {version: S.b.version, rater: S.rater, profile: S.data.profile, config: S.cfg, exportedAt: d.toISOString(), ratings: Object.values(S.data.ratings)};
+  download(`ratings-${S.b.version}-${S.rater}-${stampStr}.json`, JSON.stringify(body, null, 1), 'application/json');
+  S.data.exportedAt = d.toISOString(); storeData(S.rater, S.data); updateBanner(); flash(L('saved'));
+}
+function mergeInto(target, incoming) {
+  const data = target === S.rater ? S.data : (loadData(target) || freshData());
+  let n = 0;
+  for (const d of incoming.ratings) { const cur = data.ratings[d.docId]; if (!cur || (d.updatedAt || '') > (cur.updatedAt || '')) { data.ratings[d.docId] = d; n++; } }
+  data.profile = data.profile || incoming.profile || null;
+  data.changedAt = new Date().toISOString(); storeData(target, data);
+  if (target === S.rater) S.data = data;
+  return n;
+}
+function buildExport() {
+  const box = $('#p-export'); box.textContent = '';
+  if (!S.rater) { gate(box); return; }
+  const confirmBox = el('div', {id: 'imp-confirm'});
+  const file = el('input', {type: 'file', id: 'imp-file', accept: '.json,application/json'});
+  file.addEventListener('change', async () => {
+    confirmBox.textContent = '';
+    const fl = file.files[0]; if (!fl) return;
+    try {
+      const j = JSON.parse(await fl.text());
+      if (j.version !== S.b.version || !/^R\d+$/.test(j.rater || '') || !Array.isArray(j.ratings)) throw new Error(`version ${j.version}`);
+      confirmBox.append(el('div', {class: 'notice'}, el('span', {text: L('imp.confirm', {r: j.rater, n: j.ratings.length, v: j.version})}),
+        el('span', {class: 'row'}, el('button', {type: 'button', class: 'btn primary', id: 'imp-merge', text: L('imp.merge'), onclick: () => {
+          const n = mergeInto(j.rater, j); file.value = ''; confirmBox.textContent = ''; flash(L('imp.done', {n, r: j.rater}));
+          S.qc = {}; updateHeader(); updateBanner(); for (const t of Object.keys(TASKS)) S.built[t] = false; },
+        }), el('button', {type: 'button', class: 'btn', id: 'imp-cancel', text: L('imp.cancel'), onclick: () => { file.value = ''; confirmBox.textContent = ''; }}))));
+    } catch (e) { confirmBox.append(el('div', {class: 'notice warn'}, L('imp.bad') + e.message)); }
+  });
+  const csvBtns = Object.keys(EXPORTS).map(name => el('button', {type: 'button', class: 'btn', id: 'exp-' + name.replace('.csv', ''), text: `${L('exp.csv')}: ${name}`,
+    onclick: () => download(name.replace('.csv', `-${S.rater}.csv`), EXPORTS[name](), 'text/csv;charset=utf-8')}));
+  box.append(el('div', {class: 'card exports'}, el('h2', {text: L('exp.h')}), el('p', {class: 'muted', text: L('exp.p')}),
+    el('div', {class: 'row'}, el('button', {type: 'button', class: 'btn primary', id: 'exp-json', text: L('exp.json'), onclick: exportJson})),
+    el('div', {class: 'row'}, csvBtns), el('h2', {text: L('imp.h')}), el('p', {class: 'muted', text: L('imp.p')}), el('label', {for: 'imp-file', text: L('imp.file')}), file, confirmBox));
+}
+
+/* ---------- settings ---------- */
+function buildSettings() {
+  const box = $('#p-set'); box.textContent = ''; const c = S.cfg;
+  const mk = (id, key, type, value, attrs) => el('input', {type, id, value, ...attrs});
+  const rate = mk('set-rate', 'rate', 'range', Math.round(c.rate * 100), {min: 0, max: 100, step: 5}), seed = mk('set-seed', 'seed', 'text', c.seed);
+  const raters = mk('set-raters', 'raters', 'number', c.raters, {min: 1, max: 50, step: 1}), pe = mk('set-per-entry', 'perEntry', 'number', c.perEntry, {min: 1, step: 1});
+  const pr = mk('set-per-ref', 'perRef', 'number', c.perRef, {min: 1, step: 1}), pk = mk('set-per-rank', 'perRank', 'number', c.perRank, {min: 1, step: 1});
+  const info = el('p', {id: 'set-info', class: 'num'}), info2 = el('p', {id: 'set-info2', class: 'num muted small'}), rateVal = el('span', {class: 'num', id: 'set-rate-val'});
+  const link = el('input', {type: 'text', id: 'set-link', readonly: true});
+  const draft = () => { const n = Math.max(1, Math.min(50, Math.round(+raters.value) || 1)), per = x => Math.max(1, Math.min(n, Math.round(+x.value) || 1));
+    return {rate: rate.value / 100, seed: seed.value.trim() || DEF.seed, raters: n, perEntry: per(pe), perRef: per(pr), perRank: per(pk)}; };
+  const live = () => {
+    const d = draft(), finals = S.b.entries.filter(e => e.final).length, mid = S.b.entries.filter(e => !e.final), m = mid.filter(e => h(d.seed + ':' + e.id) < d.rate).length, t = finals + m;
+    const stems = Object.keys(S.b.stems), nk = stems.filter(s => finalsOf(s).length >= 2).length, f1 = x => (Math.round(x * 10) / 10).toString();
+    rateVal.textContent = rate.value + '%';
+    info.textContent = L('set.counts', {n: finals, m, k: mid.length, t, x: f1(t * d.perEntry / d.raters)});
+    info2.textContent = L('set.counts2', {a: stems.length, b: nk, c: f1(stems.length * d.perRef / d.raters), d: f1(nk * d.perRank / d.raters)});
+    link.value = linkOf(d);
+  };
+  const linkOf = d => `${location.href.split('#')[0].split('?')[0]}?rate=${d.rate}&seed=${encodeURIComponent(d.seed)}&raters=${d.raters}&perEntry=${d.perEntry}&perRef=${d.perRef}&perRank=${d.perRank}`;
+  for (const i of [rate, seed, raters, pe, pr, pk]) i.addEventListener('input', live);
+  link.addEventListener('focus', () => link.select()); link.addEventListener('click', () => link.select());
+  const copy = async () => { live(); try { await navigator.clipboard.writeText(link.value); flash(L('set.copied')); } catch { link.focus(); link.select(); } };
+  const lab = (id, key, input) => el('label', {for: id}, L(key), input);
+  box.append(el('div', {class: 'card settings'}, el('h2', {text: L('set.h')}), el('p', {class: 'muted', text: L('set.p')}),
+    el('label', {for: 'set-rate'}, el('span', {}, L('set.rate') + ': ', rateVal), rate), info, info2,
+    lab('set-seed', 'set.seed', seed), lab('set-raters', 'set.raters', raters), lab('set-per-entry', 'set.perEntry', pe), lab('set-per-ref', 'set.perRef', pr), lab('set-per-rank', 'set.perRank', pk),
+    el('div', {class: 'notice warn'}, L('set.warn')),
+    el('div', {class: 'row'}, el('button', {type: 'button', class: 'btn', id: 'set-copy', text: L('set.copy'), onclick: copy}),
+      el('button', {type: 'button', class: 'btn primary', id: 'set-apply', text: L('set.apply'), onclick: () => { location.href = linkOf(draft()); }})),
+    el('label', {for: 'set-link', text: L('set.link')}), link));
+  live();
+}
+
+/* ---------- shell ---------- */
+function buildBrief() {
+  const b = $('#p-brief'); b.textContent = '';
+  b.append(el('div', {class: 'card brief'}, el('h2', {text: L('brief.h')}),
+    el('ol', {}, [1, 2, 3, 4, 5, 6].map(i => el('li', {}, el('b', {text: L(`brief.${i}.t`)}), L(`brief.${i}.b`)))),
+    el('h2', {text: L('brief.open.h')}), el('p', {text: L('brief.open.p')}), el('p', {class: 'muted small', text: L('brief.tasks')})));
+}
+function tabs() {
+  const bar = $('#tabs'); bar.textContent = '';
+  for (const k of ['brief', 'ent', 'ref', 'rank', 'export', 'set']) bar.append(el('button', {type: 'button', role: 'tab', id: 'tab-' + k, 'aria-selected': String(k === S.tab), text: L('tab.' + k), onclick: () => showTab(k)}));
+}
+function showTab(k) {
+  S.tab = k;
+  for (const b of $('#tabs').children) b.setAttribute('aria-selected', String(b.id === 'tab-' + k));
+  for (const p of ['brief', 'ent', 'ref', 'rank', 'export', 'set']) $('#p-' + p).hidden = p !== k;
+  if (!S.b) return;
+  if (TASKS[k] && !S.built[k]) { S.built[k] = true; openTask(k); }
+  else if (k === 'export') buildExport();
+  else if (k === 'set') buildSettings();
+}
+function header() {
+  document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en'; document.title = L('title'); $('#title').textContent = L('title');
+  $('#lang-btn').textContent = L('lang.switch'); $('#theme-btn').textContent = L('theme.' + (document.documentElement.dataset.theme || 'auto'));
+  $('#who').textContent = S.rater ? L('rater', {r: S.rater}) : ''; const sw = $('#switch-btn'); sw.hidden = !S.rater; sw.textContent = L('switch');
+  updateHeader(); updateBanner();
+}
+function renderAll() {
+  S.built = {}; S.ui = {}; closeOverlay(); header(); tabs(); buildBrief(); showTab(S.tab);
+}
+(async () => {
+  const stored = lsGet('pmg-rating:lang');
+  S.lang = stored === 'zh' || stored === 'en' ? stored : (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
+  $('#lang-btn').addEventListener('click', () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; lsSet('pmg-rating:lang', S.lang); renderAll(); });
+  const order = ['auto', 'light', 'dark'];
+  $('#theme-btn').addEventListener('click', () => {
+    const t = order[(order.indexOf(document.documentElement.dataset.theme || 'auto') + 1) % 3];
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    $('#theme-btn').textContent = L('theme.' + t);
+  });
+  $('#switch-btn').addEventListener('click', () => { S.rater = null; S.data = null; S.qc = {}; renderAll(); });
+  header(); tabs(); buildBrief();
+  try {
+    const r = await fetch('entries.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    S.b = await r.json();
+  } catch (e) { $('#p-brief').prepend(el('div', {class: 'notice warn', text: 'entries.json: ' + e.message})); return; }
+  const last = lsGet(skey('last')), d = last && /^R\d+$/.test(last) && +last.slice(1) <= S.cfg.raters ? loadData(last) : null;
+  if (d && d.profile) { S.rater = last; S.data = d; }
+  renderAll();
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+# Source: https://openrouter.ai/api/v1/models (checked 2026-10-15)
+# Window: catalog created date 2025-10-15 through 2026-10-15; not official release dates.
+# Existing aliases and legacy 2.5 routes are retained. Availability is not runtime verification.
+model_list:
+  - model_name: gemini-3.1-pro
+    litellm_params:
+      model: openrouter/google/gemini-3.1-pro-preview
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-2.5-pro
+    litellm_params:
+      model: openrouter/google/gemini-2.5-pro
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-2.5-flash
+    litellm_params:
+      model: openrouter/google/gemini-2.5-flash
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-2.5-flash-lite
+    litellm_params:
+      model: openrouter/google/gemini-2.5-flash-lite
+      api_key: os.environ/LITELLM_API_KEY
+
+
+  # Text / multimodal models
+  - model_name: gemini-4-argon
+    litellm_params:
+      model: openrouter/google/gemini-4-argon
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.8-flash
+    litellm_params:
+      model: openrouter/google/gemini-3.8-flash
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.7-flash
+    litellm_params:
+      model: openrouter/google/gemini-3.7-flash
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.6-flash
+    litellm_params:
+      model: openrouter/google/gemini-3.6-flash
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.5-flash-lite
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash-lite
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.5-flash
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-lite
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-lite
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-lite-preview
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-lite-preview
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-pro-preview-customtools
+    litellm_params:
+      model: openrouter/google/gemini-3.1-pro-preview-customtools
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-pro-preview
+    litellm_params:
+      model: openrouter/google/gemini-3.1-pro-preview
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3-flash-preview
+    litellm_params:
+      model: openrouter/google/gemini-3-flash-preview
+      api_key: os.environ/LITELLM_API_KEY
+
+  # Image-generation models; CLI tool-use compatibility is not verified
+  - model_name: gemini-nano-banana-2.1
+    litellm_params:
+      model: openrouter/google/gemini-nano-banana-2.1
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-lite-image
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-lite-image
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-image
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-image
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3-pro-image
+    litellm_params:
+      model: openrouter/google/gemini-3-pro-image
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-image-preview
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-image-preview
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3-pro-image-preview
+    litellm_params:
+      model: openrouter/google/gemini-3-pro-image-preview
+      api_key: os.environ/LITELLM_API_KEY
+
+  # Batch variants; not intended for the interactive CLI stream
+  - model_name: gemini-4-argon:batch
+    litellm_params:
+      model: openrouter/google/gemini-4-argon:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.8-flash:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.8-flash:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.7-flash:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.7-flash:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.6-flash:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.6-flash:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.5-flash-lite:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash-lite:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.5-flash:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-flash-lite:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-lite:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3.1-pro-preview:batch
+    litellm_params:
+      model: openrouter/google/gemini-3.1-pro-preview:batch
+      api_key: os.environ/LITELLM_API_KEY
+  - model_name: gemini-3-flash-preview:batch
+    litellm_params:
+      model: openrouter/google/gemini-3-flash-preview:batch
+      api_key: os.environ/LITELLM_API_KEY
+
+# Local protection, NOT verified Google/OpenRouter/provider quotas.
+# Consumed and removed by pmg_agent before passing this YAML to LiteLLM.
+# Applies across every model/alias in this single gateway process.
+gateway_protection:
+  max_parallel_requests: 1 # Held through stream completion/cancellation
+  min_interval_seconds: 10 # Between all upstream attempts, including retries
+  max_queue_size: 16 # Waiting requests; excess receives a local 429
+  queue_timeout_seconds: 120
+  request_budget_seconds: 300 # Queue + pacing + upstream processing
+  rate_limit_retries: 1 # At most one extra attempt, only for upstream 429
+  fallback_retry_seconds: 30 # Shared pause; Retry-After can extend it
+  jitter_seconds: 1 # Positive jitter; never shortens Retry-After
+
+router_settings:
+  num_retries: 0 # The protection hook alone owns retries
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

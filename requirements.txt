@@ -1,0 +1,23 @@
+# Core runtime dependencies
+PyYAML
+python-dotenv==1.1.0
+jsonschema>=4.18,<5
+Pillow>=10,<13
+zstandard
+psutil>=5.9,<8
+certifi
+
+# Install the PySBS wheel supplied with Substance Automation Toolkit (see README.md).
+
+# Test dependencies
+beautifulsoup4>=4.12,<5
+
+# LiteLLM gateway dependencies (Gemini → OpenRouter)
+litellm[proxy]==1.105.0
+prisma==0.15.0
+
+# Host-side per-round colour feedback (same metrics as the comparison gallery)
+numpy
+scipy
+scikit-image
+opencv-python-headless

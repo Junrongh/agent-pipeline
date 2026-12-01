@@ -1,0 +1,1 @@
+Inspect every named image with the pmg read_image tool using its basename.

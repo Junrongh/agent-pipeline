@@ -1,0 +1,345 @@
+"""The round loop's evaluator (`run --evaluator 1`): the rubric-1113 open-description protocol, offline.
+
+Ported from the benchmark's open_rubric.py. Stage 1 turns the reference image and the generic rubric (3 layers, 9
+entries, 34 rules) into a frozen reference card of per-image checks; stage 2 gives each check exactly one status
+(match, difference or uncertain) for a candidate render. No scores, weights or grades: the counts below are the loop's
+own bookkeeping, never a score. The prompts and the rubric live in prompts/visual-evaluator/ (English, with shared visual terminology). The judge is an agent CLI session (open_judge.py, session.py), so nothing here touches a provider.
+"""
+from collections import Counter
+import hashlib
+import json
+import re
+
+from ..paths import ROOT
+from ..prompt_templates import render_prompt, read_prompt as read_shared_prompt
+
+PROMPTS = ROOT / 'prompts' / 'visual-evaluator'
+PROTOCOL = 'pmg-open-reference-rubric-1113-v1'
+EVALUATION_PROTOCOL = 'pmg-open-reference-rubric-1113-evaluation-v2'
+RUBRIC_VERSION = 'rubric-1113-draft-1'
+VERSION = 'rubric-1113'  # library_version of feedback and the output folder name
+ENTRIES = ('S1', 'S2', 'S3', 'C1', 'C2', 'C3', 'T1', 'T2', 'T3')
+STATUSES = ('match', 'difference', 'uncertain')
+LAYERS = {'S': 'structure', 'C': 'color', 'T': 'detail'}
+LAYER_NAMES = ('structure', 'color', 'detail')
+MATCH_MODES = ('texture', 'layout')
+MAX_IMPROVEMENTS = 5
+DECISIONS = ('no_difference_observed', 'differences_observed', 'needs_evidence')
+
+
+def sha256(data):
+    return hashlib.sha256(data if isinstance(data, bytes) else data.encode('utf-8')).hexdigest()
+
+
+def canonical(value):
+    """Stable JSON text, the input of the freezing hash."""
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+
+
+def read_prompt(name):
+    """Text of a file in prompts/visual-evaluator/ ('rubric.md', 'common.md', 'reference-card.md' or 'evaluate-candidate.md')."""
+    return (PROMPTS / name).read_text(encoding='utf-8')
+
+
+def rubric_sha256():
+    """sha256 of the generic rubric and shared terminology; it is part of every card and of its staleness check."""
+    return sha256(read_prompt('rubric.md') + read_shared_prompt('shared/visual-terminology.md'))
+
+
+def parse_rules(text):
+    """{rule id: {id, entry, layer, name, description}} from the rubric's rule tables; ValueError unless all nine entries occur."""
+    rows = re.findall(r'^\| ([SCT][123]\.[a-f]) \| (.+?) \| (.+?) \|$', text, re.M)
+    result = {rid: {'id': rid, 'entry': rid[:2], 'layer': LAYERS[rid[0]], 'name': name, 'description': desc}
+              for rid, name, desc in rows}
+    if len(rows) != len(result) or {rule['entry'] for rule in result.values()} != set(ENTRIES):
+        raise ValueError('Expected unique generic rule IDs covering all nine entries')
+    return result
+
+
+def rules():
+    return parse_rules(read_prompt('rubric.md'))
+
+
+def check_match_mode(value):
+    if value not in MATCH_MODES:
+        raise ValueError(f'match_mode must be one of {list(MATCH_MODES)}')
+
+
+# -- prompts --------------------------------------------------------------------------------
+
+def fill(text, values):
+    for key, value in values.items():
+        text = text.replace('{{' + key + '}}', value)
+    left = re.findall(r'\{\{\w+\}\}', text)
+    if left:
+        raise ValueError(f'Unfilled placeholders in the prompt template: {left}')
+    return text
+
+
+def image_access(agent, images):
+    """How the judge gets its images; `images` is [(role, absolute path)] in the order to be opened.
+
+    Codex receives them as attachments. Claude and Gemini open exactly the listed files with their file-reading
+    tool; this text is authoritative over the common text's ban on other file access."""
+    if agent == 'codex':
+        order = '; '.join(f'image {index}: {role}' for index, (role, _) in enumerate(images, 1))
+        return render_prompt('shared/images-attached.txt', order=order)
+    listing = '；'.join(f'{role}：`{path}`' for role, path in images)
+    return render_prompt('shared/images-files.txt', listing=listing)
+
+
+def _stage_template(name):
+    # Keep the frozen inputs and attachment paths after the rubric and JSON contract.
+    paragraphs = read_prompt(name).strip().split('\n\n')
+    inputs = [p for p in paragraphs if '{{package}}' in p or '{{image_access}}' in p]
+    return '\n\n'.join([p for p in paragraphs if p not in inputs] + inputs)
+
+
+def template_sha256(name):
+    """Hash of a stage's template with the common text and the rubric: a changed prompt is a different template."""
+    return sha256(_stage_template(name) + read_prompt('common.md') + read_prompt('rubric.md')
+                  + read_shared_prompt('shared/visual-terminology.md'))
+
+
+def prompt(phase, agent, images, match_mode, package=None):
+    """The full prompt of stage 'card' (reference image only) or 'evaluate' (reference, render and the frozen package)."""
+    check_match_mode(match_mode)
+    if phase not in ('card', 'evaluate'):
+        raise ValueError('phase must be card or evaluate')
+    return fill(_stage_template('reference-card.md' if phase == 'card' else 'evaluate-candidate.md'), {
+        'common': read_prompt('common.md'),
+        'terminology': read_shared_prompt('shared/visual-terminology.md'),
+        'protocol': PROTOCOL if phase == 'card' else EVALUATION_PROTOCOL,
+        'rubric_version': RUBRIC_VERSION,
+        'match_mode': match_mode, 'image_access': image_access(agent, images),
+        'rubric': read_prompt('rubric.md') if phase == 'card' else '',
+        'package': json.dumps(package, ensure_ascii=False, indent=2)})
+
+
+# -- validation -----------------------------------------------------------------------------
+
+def nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def common_errors(data, phase):
+    errors = []
+    expected_protocol = EVALUATION_PROTOCOL if phase == 'evaluate_frozen' else PROTOCOL
+    if data.get('protocol_version') != expected_protocol or data.get('phase') != phase:
+        errors.append('protocol_version or phase mismatch')
+    if data.get('rubric_version') != RUBRIC_VERSION:
+        errors.append('rubric_version mismatch')
+    if data.get('input_status') != 'ok':  # an answer that reports a problem with its inputs is a failed attempt
+        errors.append(f'input_status is {data.get("input_status")!r}, not ok')
+    for name in ('assumptions', 'evidence_limitations'):
+        if not isinstance(data.get(name), list):
+            errors.append(f'{name} must be an array')
+    return errors
+
+
+def card_errors(data, rule_table):
+    """Problems of a stage-1 answer (empty: it can be frozen); `rule_table` is parse_rules' result."""
+    errors = common_errors(data, 'reference_only')
+    card = data.get('reference_card')
+    if not isinstance(card, dict):
+        return errors + ['reference_card missing']
+    if not isinstance(card.get('summaries'), dict) or not all(nonempty(card['summaries'].get(key)) for key in LAYER_NAMES):
+        errors.append('three layer summaries required')
+    objects = card.get('objects')
+    if not isinstance(objects, list) or not all(
+            isinstance(item, dict) and nonempty(item.get('id')) and nonempty(item.get('description')) for item in objects):
+        errors.append('objects must contain id and description')
+        objects = []
+    object_ids = [item['id'] for item in objects]
+    if len(set(object_ids)) != len(object_ids):
+        errors.append('duplicate object IDs')
+    checks = card.get('checks')
+    if not isinstance(checks, list) or not checks or not all(isinstance(item, dict) for item in checks):
+        return errors + ['nonempty checks array required']
+    ids = [item.get('check_id') for item in checks]
+    if not all(nonempty(item) for item in ids) or len(set(ids)) != len(ids):
+        return errors + ['unique check IDs required']
+    for check in checks:
+        rid = check.get('rule_id')
+        if rid not in rule_table:
+            errors.append(f'unknown generic rule {rid}')
+            continue
+        for field in ('target', 'reference_evidence', 'required', 'evidence_scope'):
+            if not nonempty(check.get(field)):
+                errors.append(f'{check["check_id"]}.{field} required')
+        if check.get('entry') != rid[:2] or check.get('layer') != rule_table[rid]['layer']:
+            errors.append(f'{check["check_id"]} entry/layer mismatch')
+        if not isinstance(check.get('allowed_variation'), list):
+            errors.append('allowed_variation must be array')
+        targets = check.get('target_ids')
+        if not isinstance(targets, list) or not targets or any(item not in object_ids for item in targets):
+            errors.append('target_ids must reference objects')
+        deps = check.get('depends_on')
+        if not isinstance(deps, list) or any(item not in ids or item == check['check_id'] for item in deps):
+            errors.append('invalid dependency')
+    groups = card.get('groups')
+    if not isinstance(groups, dict) or set(groups) != set(ENTRIES):
+        errors.append('groups must cover nine entries')
+    else:
+        for entry, group in groups.items():
+            wanted = {check['check_id'] for check in checks if check.get('entry') == entry}
+            if not isinstance(group, dict) or set(group.get('check_ids', [])) != wanted or not nonempty(group.get('rationale')):
+                errors.append(f'{entry} group references/rationale mismatch')
+    for field in ('pending_checks', 'library_gaps'):
+        if not isinstance(card.get(field), list):
+            errors.append(f'{field} must be array')
+    if not nonempty(data.get('observation_scope')):
+        errors.append('observation_scope required')
+    # A cycle would make dependency handling ambiguous.
+    graph = {item['check_id']: item.get('depends_on') if isinstance(item.get('depends_on'), list) else [] for item in checks}
+
+    def cyclic(node, stack):
+        return node in stack or any(cyclic(dep, stack | {node}) for dep in graph.get(node, []) if dep in graph)
+
+    if any(cyclic(node, set()) for node in graph):
+        errors.append('cyclic dependencies')
+    return errors
+
+
+def evaluation_errors(data, reference_card):
+    """Problems of a stage-2 answer against the frozen `reference_card` mapping (its checks); empty: valid.
+
+    A `match` item contains only check_id and status. difference/uncertain items need the comparison fields,
+    related list, evidence, severity and its explanation; uncertainty never receives a severity grade."""
+    errors = common_errors(data, 'evaluate_frozen')
+    items = data.get('evaluations')
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        return errors + ['evaluations must be object array']
+    wanted = [item['check_id'] for item in reference_card['checks']]
+    if Counter(item.get('check_id') for item in items) != Counter(wanted):
+        errors.append('each frozen check requires exactly one evaluation')
+    for item in items:
+        if item.get('status') not in STATUSES:
+            errors.append('status must be match/difference/uncertain')
+        if 'score' in item:
+            errors.append('numeric scores are not part of this protocol')
+        compact = item.get('status') == 'match'
+        if compact:
+            if set(item) != {'check_id', 'status'}:
+                errors.append('match requires only check_id and status')
+        else:
+            expected_evidence = 'insufficient' if item.get('status') == 'uncertain' else 'sufficient'
+            if item.get('evidence') != expected_evidence:
+                errors.append('evidence must agree with the observed status')
+            if 'severity' not in item or (item.get('status') == 'uncertain' and item['severity'] is not None):
+                errors.append('uncertain requires explicit null severity')
+            if item.get('status') == 'difference' and item.get('severity') not in ('major', 'minor', 'unknown'):
+                errors.append('difference requires major/minor/unknown severity')
+            if not nonempty(item.get('severity_reason')):
+                errors.append('severity_reason required')
+        for field in ('candidate_evidence', 'comparison', 'inspection_scope', 'suggestion'):
+            if compact and field not in item:
+                continue
+            if compact:
+                if not isinstance(item[field], str):
+                    errors.append(f'{item.get("check_id")}.{field} must be a string')
+            elif not nonempty(item.get(field)):
+                errors.append(f'{item.get("check_id")}.{field} required')
+        related = item.get('related_check_ids')
+        if compact and 'related_check_ids' not in item:
+            continue
+        if not isinstance(related, list) or any(entry not in wanted for entry in related):
+            errors.append('invalid related check IDs')
+    for field in ('render_analysis', 'layer_summaries'):
+        if not isinstance(data.get(field), dict) or not all(nonempty(data[field].get(key)) for key in LAYER_NAMES):
+            errors.append(f'{field} needs three nonempty summaries')
+    return errors
+
+
+def raise_for(errors):
+    """ValueError listing the first problems, or nothing when `errors` is empty."""
+    if errors:
+        raise ValueError('; '.join(dict.fromkeys(errors))[:600])
+
+
+def checks(card):
+    """The check list of a loaded card.json mapping."""
+    return card['package']['reference_card']['checks']
+
+
+# -- counts, decision, ranking and improvements ----------------------------------------------
+
+def counts(evaluations):
+    """{'match', 'difference', 'uncertain'} counts of evaluation or criteria mappings that carry a `status`."""
+    found = Counter(item['status'] for item in evaluations)
+    return {status: found.get(status, 0) for status in STATUSES}
+
+
+def decision(count):
+    """Confirmed differences, unresolved evidence, or all checks matching; never accept uncertainty."""
+    if count['difference']:
+        return 'differences_observed'
+    return 'needs_evidence' if count['uncertain'] else 'no_difference_observed'
+
+
+def assessment(item):
+    """Normalize assessment axes; historical missing severity remains unknown, never inferred as major/minor."""
+    status = item['status']
+    return {'evidence': item.get('evidence', 'insufficient' if status == 'uncertain' else 'sufficient'),
+            'severity': item.get('severity', 'unknown') if status == 'difference' else None,
+            'severity_reason': item.get('severity_reason')}
+
+
+def visual_status(row):
+    """Delivery status, also guarding historical decisions that accepted uncertain checks."""
+    if row['difference']:
+        return 'failed'
+    return 'not_checked' if row['uncertain'] else 'passed'
+
+
+def ranking_row(feedback):
+    """One rounds-so-far row from an ok feedback mapping."""
+    count = feedback['counts']
+    severity = Counter(assessment(item)['severity'] for item in feedback['criteria'] if item['status'] == 'difference')
+    return {'round': feedback['round'], 'build': feedback['build'], 'decision': feedback['decision'], **count,
+            'difference_severity': {key: severity[key] for key in ('major', 'minor', 'unknown')}}
+
+
+def round_key(row):
+    """Prefer more confirmed matches on the same card, then fewer confirmed differences."""
+    return (-(row['difference'] + row['uncertain']), -row['difference'])
+
+
+def best_round(rows):
+    """Select by coverage of confirmed matches, breaking exact ties with the later round."""
+    best = max(rows, key=lambda row: (*round_key(row), row['round']))
+    return {'round': best['round'], 'build': best['build'], 'decision': best['decision']}
+
+
+def improvements(number, order, criteria):
+    """The improvements to address next, from the `difference` checks of `criteria` (feedback criteria items).
+
+    Differences linked through related_check_ids form one group. Prioritize major, unknown, then minor groups;
+    use card order within a priority, with at most MAX_IMPROVEMENTS. Uncertainty is not an edit request."""
+    differences = {item['id']: item for item in criteria if item['status'] == 'difference'}
+    rank = {name: index for index, name in enumerate(order)}
+    ids = sorted(differences, key=lambda name: rank.get(name, len(rank)))
+    parent = {name: name for name in ids}
+
+    def find(name):
+        while parent[name] != name:
+            parent[name] = parent[parent[name]]
+            name = parent[name]
+        return name
+
+    for name in ids:
+        for other in differences[name].get('related_check_ids') or []:
+            if other in parent:
+                first, second = sorted((find(name), find(other)), key=lambda item: rank.get(item, len(rank)))
+                parent[second] = first
+    groups = {}
+    for name in ids:
+        groups.setdefault(find(name), []).append(name)
+    result = []
+    for members in groups.values():
+        suggestions = list(dict.fromkeys(differences[name]['suggestion'].strip() for name in members))
+        severity = min((assessment(differences[name])['severity'] for name in members),
+                       key=lambda value: {'major': 0, 'unknown': 1, 'minor': 2}[value])
+        result.append({'criterion_ids': members, 'target': ' '.join(suggestions), 'severity': severity})
+    result.sort(key=lambda item: {'major': 0, 'unknown': 1, 'minor': 2}[item['severity']])
+    return [{'id': f'r{number}-e{index}', **item} for index, item in enumerate(result[:MAX_IMPROVEMENTS], 1)]

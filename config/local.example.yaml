@@ -1,0 +1,6 @@
+# Copy to local.yaml to override tracked machine paths. API secrets belong in .env.
+designer:
+  designer_dir: C:/Program Files/Adobe/Adobe Substance 3D Designer
+  sat_dir: C:/Program Files/Adobe/Substance Automation Toolkit
+  sat_docs_zip: C:/Program Files/Adobe/Substance Automation Toolkit/html-doc.zip
+llm: {}

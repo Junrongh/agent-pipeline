@@ -1,0 +1,5 @@
+# Output version for new material runs. Cases go to output/versions/<version>/<agent>/<model>/<stem>/,
+# batch logs to output/versions/<version>/<agent>/_batch/, and task workspaces to
+# .runtime/work/<version>/<agent>/<model>/<stem>/evidence/attempt-<n>/. Change it to start a
+# new, isolated version; earlier versions stay where they are.
+version: pipeline-v1

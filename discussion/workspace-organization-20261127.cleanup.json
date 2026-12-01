@@ -1,0 +1,113 @@
+{
+  "date": "2026-11-27",
+  "total_files": 616.0,
+  "total_bytes": 20844307.0,
+  "note": "Includes initial cleanup and caches regenerated during launcher verification; raw evidence retained.",
+  "removals": [
+    {
+      "path": "visualization\\html\\pages\\porcelain-prompt-trace-20261127.html",
+      "files": 1,
+      "bytes": 18147645
+    },
+    {
+      "path": "visualization\\html\\pages\\workspace-audit-20261127.html",
+      "files": 1,
+      "bytes": 66943
+    },
+    {
+      "path": "visualization\\html\\.answer-me-with-html\\state.json",
+      "files": 1,
+      "bytes": 132
+    },
+    {
+      "path": "output\\versions\\image-metrics",
+      "files": 48,
+      "bytes": 125222
+    },
+    {
+      "path": "output\\compare\\image-metrics",
+      "files": 377,
+      "bytes": 405286
+    },
+    {
+      "path": "src\\pmg_agent\\__pycache__",
+      "files": 16,
+      "bytes": 68187
+    },
+    {
+      "path": "src\\pmg_agent\\agents\\__pycache__",
+      "files": 8,
+      "bytes": 90153
+    },
+    {
+      "path": "src\\pmg_agent\\evaluator\\__pycache__",
+      "files": 23,
+      "bytes": 257994
+    },
+    {
+      "path": "src\\pmg_agent\\gateway\\__pycache__",
+      "files": 11,
+      "bytes": 67872
+    },
+    {
+      "path": "src\\pmg_agent\\pipeline\\__pycache__",
+      "files": 23,
+      "bytes": 340759
+    },
+    {
+      "path": "src\\pmg_agent\\reports\\__pycache__",
+      "files": 5,
+      "bytes": 61566
+    },
+    {
+      "path": "src\\pmg_agent\\rounds\\__pycache__",
+      "files": 6,
+      "bytes": 112248
+    },
+    {
+      "path": "src\\pmg_agent\\sbs\\__pycache__",
+      "files": 9,
+      "bytes": 160493
+    },
+    {
+      "path": "src\\pmg_agent\\task\\__pycache__",
+      "files": 10,
+      "bytes": 84389
+    },
+    {
+      "path": "src\\pmg_agent\\usage\\__pycache__",
+      "files": 6,
+      "bytes": 51486
+    },
+    {
+      "path": "tests\\__pycache__",
+      "files": 15,
+      "bytes": 207402
+    },
+    {
+      "path": "scripts\\__pycache__",
+      "files": 27,
+      "bytes": 339415
+    },
+    {
+      "path": "scripts\\experiments\\__pycache__",
+      "files": 24,
+      "bytes": 233556
+    },
+    {
+      "path": "src\\pmg_agent\\__pycache__",
+      "files": 2,
+      "bytes": 3881
+    },
+    {
+      "path": "scripts\\__pycache__",
+      "files": 2,
+      "bytes": 18988
+    },
+    {
+      "path": "scripts\\experiments\\__pycache__",
+      "files": 1,
+      "bytes": 690
+    }
+  ]
+}

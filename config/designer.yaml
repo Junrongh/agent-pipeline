@@ -1,0 +1,9 @@
+# pysbs backend: agents author with SAT's pysbs; the runner cooks and renders with Designer.
+designer_dir: C:/Program Files/Adobe/Adobe Substance 3D Designer
+# pysbs 2021.2 cannot parse Designer 16 library packages (newer SBS format), so it
+# resolves sbs:// against SAT's packages; Designer's cooker resolves them again.
+sat_dir: C:/Program Files/Adobe/Substance Automation Toolkit
+# Limit for each build step: script, compile and render.
+step_timeout_seconds: 300
+# SAT's Sphinx HTML docs; python -m pmg_agent.sbs.docs converts them to docs/pysbs-reference/.
+sat_docs_zip: C:/Program Files/Adobe/Substance Automation Toolkit/html-doc.zip

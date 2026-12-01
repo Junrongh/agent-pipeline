@@ -1,0 +1,8 @@
+*.sh text eol=lf
+prompts/creator/*-workspace.md text eol=lf
+# Judge prompts and schemas must stay byte-identical to the v3 library; no line-ending conversion.
+src/pmg_agent/evaluator/assets/** -text whitespace=cr-at-eol
+# The rubric-1113 rubric and prompt templates are hashed into the frozen reference cards, so they get no line-ending conversion.
+prompts/visual-evaluator/** -text whitespace=cr-at-eol
+prompts/category-evaluator/** -text whitespace=cr-at-eol
+prompts/graph-evaluator/** -text whitespace=cr-at-eol

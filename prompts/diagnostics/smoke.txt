@@ -1,0 +1,1 @@
+Do not use any tools. Reply with exactly this one word and nothing else: {{expected}}

@@ -1,0 +1,12 @@
+{
+  "version": "category-policy-v3-proposed",
+  "calibrated": false,
+  "acceptance_min": 3,
+  "critical_failure_max": 1,
+  "critical_ids": [
+    "C1",
+    "C3"
+  ],
+  "overall_score": null,
+  "technical_delivery": "not_assessed"
+}

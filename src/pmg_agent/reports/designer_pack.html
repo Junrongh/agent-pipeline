@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Material comparison</title>
+<style>
+:root{
+  --bg:#f4f4f4;--surface:#ffffff;--surface2:#ededed;--ink:#1e1e1e;--muted:#5f5f5f;--line:#d2d2d2;
+  --accent:#44698a;--accent-ink:#ffffff;--accent-soft:#e3e9ef;--danger:#a23a3a;--danger-soft:#f5e3e3;
+  --ok:#3d7550;--focus:#2d5f8f;--well:#808080;color-scheme:light;
+  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141414;--surface:#1e1e1e;--surface2:#292929;--ink:#e4e4e4;--muted:#9c9c9c;--line:#3a3a3a;
+  --accent:#7fa6c6;--accent-ink:#10151a;--accent-soft:#242d36;--danger:#e28a8a;--danger-soft:#3a2424;
+  --ok:#82c392;--focus:#8db6d8;--well:#808080;color-scheme:dark;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+.wrap{max-width:1100px;margin:0 auto;padding:12px 16px 72px}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 0;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0;font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12.5px}.num{font-variant-numeric:tabular-nums}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn{display:inline-block;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;color:var(--ink);text-decoration:none;font-size:13.5px;text-align:center}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.entry{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-top:16px;padding:12px}
+.entry h2{font-size:16px;margin:0 0 8px;font-weight:600}
+.grid{display:grid;gap:8px 14px;grid-template-columns:200px 200px 150px minmax(200px,1fr);grid-template-rows:auto repeat(4,200px)}
+.grid .colh{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:2px}
+.ref{grid-column:1;grid-row:2/6;width:200px}
+.ref img{width:200px;height:auto;max-height:100%;object-fit:contain;display:block;background:var(--well);border-radius:3px}
+.cand{position:relative;width:200px;height:200px}
+.cand img{width:200px;height:200px;object-fit:cover;display:block;background:var(--well);border-radius:3px;cursor:zoom-in}
+.cand b{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:0 7px;font-size:13px}
+.acts{display:flex;flex-direction:column;justify-content:center;gap:8px}
+.acts .fn{font-size:11.5px;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.ans{grid-column:4;grid-row:2/6;display:flex;flex-direction:column;gap:6px;min-height:0}
+.ans textarea{width:100%;flex:1;min-height:100px;resize:vertical;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px}
+.voice{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px}
+.voice select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 4px}
+.voice label{display:inline-flex;gap:4px;align-items:center}
+.btn.rec{border-color:var(--danger);color:var(--danger)}
+.btn.rec.on{background:var(--danger);color:#fff}
+.voice .time{font-variant-numeric:tabular-nums;color:var(--danger)}
+.ans audio{width:100%;height:36px}
+.voice meter{width:80px;height:12px}
+.voice meter[hidden]{display:none}
+.ans audio[hidden],.ans .del[hidden]{display:none}
+@media (max-width:820px){
+  .grid{grid-template-columns:1fr 1fr;grid-template-rows:none}
+  .grid>*{grid-column:auto!important;grid-row:auto!important}
+  .ref{width:100%}.ref img{width:100%}
+  .cand,.cand img{width:100%;height:auto;aspect-ratio:1}
+  .ans{grid-column:1/-1!important}
+  .grid .colh{display:none}
+}
+#ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+#ov[hidden]{display:none}
+#ov .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:#eee}
+#ov>img{max-width:100%;max-height:calc(100vh - 80px);object-fit:contain;cursor:zoom-out;background:var(--well)}
+#flash{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(92vw,560px);z-index:60;padding:8px 14px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px}
+#flash[hidden]{display:none}
+/*GRAPH_CSS*/
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Material comparison</h1>
+    <div class="row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span class="small muted num" id="count"></span>
+      <button class="btn primary" id="export" type="button">Download my answers (ZIP)</button>
+    </div>
+  </header>
+  <p class="muted small">For each image number: the reference is on the left, then four generated materials (A–D). Click an image to enlarge it. “Visualize SBS” shows the node graph; “Download SBS” saves the file for Substance Designer. Type your answer and/or press “Record” to speak it. Recordings are saved as audio. Everything is kept in this browser; use the download button (a ZIP with the answers and recordings) to send it back.</p>
+  <main id="list"></main>
+</div>
+<div id="ov" role="dialog" aria-modal="true" hidden></div>
+<div id="flash" role="status" hidden></div>
+<script src="data.js"></script>
+<script>
+(() => {
+'use strict';
+const T = {en: {/*GRAPH_STRINGS*/ 'ov.close': 'Close (Esc)'}};
+const S = {lang: 'en', graphs: {}};
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, a, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(a || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+  return n;
+};
+const L = (key, vars) => { let s = T.en[key] ?? key; if (vars) for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(v); return s; };
+let ovReturn = null;
+function closeOverlay(keepFocus) {
+  const ov = $('#ov'); ov.hidden = true; ov.textContent = ''; ov.classList.remove('gov');
+  if (!keepFocus) ovReturn?.focus();
+  ovReturn = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ov').hidden) closeOverlay(); });
+/*GRAPH_JS*/
+
+/* ---------- page ---------- */
+const P = window.PACK, KEY = 'pmg-designer-pack:' + P.version;
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+let saved = {}; try { saved = JSON.parse(lsGet(KEY) || '{}'); } catch {}
+const flash = msg => { const f = $('#flash'); f.textContent = msg; f.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { f.hidden = true; }, Math.max(3000, msg.length * 80)); };
+
+function showImage(src, title) {
+  closeOverlay(true);
+  const ov = $('#ov'); ov.textContent = '';
+  ov.append(el('div', {class: 'bar'}, el('strong', {text: title}), el('button', {type: 'button', class: 'btn', id: 'ov-close', text: L('ov.close'), onclick: () => closeOverlay()})),
+    el('img', {src, alt: title, onclick: () => closeOverlay()}));
+  ov.hidden = false; $('#ov-close').focus();
+}
+// Pages opened from disk cannot fetch(), so data arrives through <script> files that fill window globals.
+const loadScript = (url, read) => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = url;
+  s.onload = () => { const v = read(); v ? ok(v) : no(new Error('empty ' + url)); };
+  s.onerror = () => no(new Error('missing ' + url));
+  document.head.append(s);
+});
+const loadGraphData = id => S.graphs[id] ||= loadScript(`graph/${id}.js`, () => window.GRAPHS?.[id]).catch(e => { delete S.graphs[id]; throw e; });
+const saveBlob = (blob, name) => {
+  const a = el('a', {href: URL.createObjectURL(blob), download: name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+// A plain <a download> to a local .sbs makes browsers show it as text, so the bytes are rebuilt into a downloaded Blob.
+async function downloadSbs(c) {
+  try {
+    const b64 = await loadScript(`sbsdata/${c.id}.js`, () => window.SBS?.[c.id]);
+    saveBlob(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], {type: 'application/octet-stream'}), c.sbsName);
+  } catch (e) { flash('Could not prepare the download: ' + e.message); }
+}
+async function visualize(c, title, opener) {
+  try {
+    const data = await loadGraphData(c.id);
+    if (data.error) throw new Error(data.error);
+    openGraphOverlay(data, {mode: 'auto', sel: null}, opener);
+    $('#ov .bar strong').textContent = title;
+  } catch (e) { flash(L('g.error') + e.message); }
+}
+function updateCount() {
+  const n = P.entries.filter(e => (saved[e.stem] || '').trim() || hasAudio.has(e.stem)).length;
+  $('#count').textContent = `${n} of ${P.entries.length} answered · ${hasAudio.size} recording(s)`;
+}
+function entry(e) {
+  const g = el('div', {class: 'grid'},
+    el('div', {class: 'colh', style: 'grid-column:1;grid-row:1', text: 'Reference'}),
+    el('div', {class: 'colh', style: 'grid-column:2;grid-row:1', text: 'Generated'}),
+    el('div', {class: 'colh', style: 'grid-column:3;grid-row:1', text: 'SBS'}),
+    el('div', {class: 'colh', style: 'grid-column:4;grid-row:1', text: 'Your answer'}),
+    el('div', {class: 'ref'}, el('img', {src: e.ref, alt: 'Reference ' + e.stem, onclick: () => showImage(e.ref, 'Reference ' + e.stem)})));
+  e.cands.forEach((c, i) => {
+    const row = i + 2, title = `${e.stem} · ${c.label}`;
+    g.append(el('div', {class: 'cand', style: `grid-column:2;grid-row:${row}`}, el('b', {text: c.label}),
+      el('img', {src: c.img, alt: title, onclick: () => showImage(c.img, title)})));
+    const vis = el('button', {type: 'button', class: 'btn', text: 'Visualize SBS', onclick: ev => visualize(c, `SBS graph · ${title}`, ev.currentTarget)});
+    g.append(el('div', {class: 'acts', style: `grid-column:3;grid-row:${row}`}, vis,
+      el('button', {type: 'button', class: 'btn', text: 'Download SBS', title: 'Saves ' + c.sbsName, onclick: () => downloadSbs(c)}),
+      el('div', {class: 'fn', text: c.sbsName})));
+  });
+  const ta = el('textarea', {'aria-label': 'Your answer for ' + e.stem, placeholder: 'Type your answer here (or record it)'});
+  ta.value = saved[e.stem] || '';
+  ta.addEventListener('input', () => { saved[e.stem] = ta.value; lsSet(KEY, JSON.stringify(saved)); updateCount(); });
+  g.append(el('div', {class: 'ans'}, voiceBar(e), ta, ...audioBits(e)));
+  return el('section', {class: 'entry', id: 'e' + e.stem}, el('h2', {text: 'Image ' + e.stem}), g);
+}
+/* ---------- voice answers (audio only) ---------- */
+const hasAudio = new Set(), blobs = new Map();
+// Recordings are shown and exported from memory at once; IndexedDB only keeps a copy for reloads. It can hang or fail on
+// pages opened from disk, so nothing waits on it.
+const idb = (() => {
+  const open = new Promise(ok => {
+    try { const r = indexedDB.open('pmg-designer-pack', 1); r.onupgradeneeded = () => r.result.createObjectStore('audio'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); } catch { ok(null); }
+    setTimeout(() => ok(null), 3000);
+  });
+  const run = async (mode, fn) => {
+    const d = await open; if (!d) return null;
+    return new Promise(ok => { try { const t = d.transaction('audio', mode), rq = fn(t.objectStore('audio')); t.oncomplete = () => ok(rq?.result ?? null); t.onerror = t.onabort = () => ok(null); } catch { ok(null); } });
+  };
+  return {put: (k, b) => run('readwrite', s => s.put(b, KEY + k)), del: k => run('readwrite', s => s.delete(KEY + k)), get: k => run('readonly', s => s.get(KEY + k))};
+})();
+const ui = {};  // stem -> {setAudio(blob|null), idle()}
+let active = null;
+const clock = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+function voiceBar(e) {
+  const rec = el('button', {type: 'button', class: 'btn rec', text: '● Record'});
+  const time = el('span', {class: 'time'});
+  const level = el('meter', {min: 0, max: 1, value: 0, hidden: true, title: 'Microphone level: it should move while you speak', 'aria-label': 'Microphone level'});
+  const st = {time, rec, level};
+  rec.addEventListener('click', () => (active?.stem === e.stem ? stopRec() : startRec(e, st)));
+  ui[e.stem] = ui[e.stem] || {};
+  ui[e.stem].idle = () => { rec.classList.remove('on'); rec.textContent = hasAudio.has(e.stem) ? '● Re-record' : '● Record'; time.textContent = ''; };
+  ui[e.stem].idle();
+  return el('div', {class: 'voice'}, rec, level, time);
+}
+function audioBits(e) {
+  const player = el('audio', {controls: true, hidden: true, 'aria-label': 'Recording for ' + e.stem});
+  const del = el('button', {type: 'button', class: 'btn del', text: 'Delete recording', hidden: true, onclick: () => {
+    if (!confirm('Delete the recording for image ' + e.stem + '?')) return;
+    blobs.delete(e.stem); hasAudio.delete(e.stem); idb.del(e.stem); ui[e.stem].setAudio(null);
+  }});
+  ui[e.stem].setAudio = blob => {
+    if (player.src) URL.revokeObjectURL(player.src);
+    player.hidden = del.hidden = !blob;
+    if (blob) { player.src = URL.createObjectURL(blob); blobs.set(e.stem, blob); hasAudio.add(e.stem); }
+    else player.removeAttribute('src');
+    ui[e.stem].idle(); updateCount();
+  };
+  idb.get(e.stem).then(b => { if (b && !blobs.has(e.stem)) ui[e.stem].setAudio(b); });
+  return [player, del];
+}
+// Live input level: if the bar stays flat while speaking, the browser is getting silence from the microphone.
+function watchLevel(stream, meter) {
+  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return () => {};
+  const ctx = new Ctx(), analyser = ctx.createAnalyser(), data = new Uint8Array(analyser.fftSize);
+  analyser.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(analyser);
+  let stopped = false, peak = 0;
+  meter.hidden = false;
+  const tick = () => {
+    if (stopped) return;
+    analyser.getByteTimeDomainData(data);
+    let max = 0; for (const v of data) max = Math.max(max, Math.abs(v - 128) / 128);
+    peak = Math.max(peak, max); meter.value = Math.min(1, max * 3); requestAnimationFrame(tick);
+  };
+  tick();
+  return () => { stopped = true; meter.hidden = true; meter.value = 0; ctx.close().catch(() => {}); return peak; };
+}
+async function startRec(e, st) {
+  if (active) await stopRec();
+  if (hasAudio.has(e.stem) && !confirm('Replace the existing recording for image ' + e.stem + '?')) return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { flash('This browser cannot record audio. Use Chrome or Edge.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch (err) { flash('Microphone unavailable: ' + (err.message || err.name)); return; }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined); }
+  catch (err) { stream.getTracks().forEach(t => t.stop()); flash('Cannot start the recorder: ' + (err.message || err.name)); return; }
+  const chunks = [];
+  rec.ondataavailable = ev => { chunks.push(ev.data); };
+  rec.onerror = ev => flash('Recorder error: ' + (ev.error?.message || ev.error?.name || 'unknown'));
+  rec.start();  // no timeslice: one complete chunk is delivered when recording stops
+  const t0 = Date.now(), timer = setInterval(() => { st.time.textContent = clock(Date.now() - t0); }, 500);
+  active = {stem: e.stem, rec, stream, chunks, timer, stopLevel: watchLevel(stream, st.level)};
+  st.rec.classList.add('on'); st.rec.textContent = '■ Stop';
+}
+async function stopRec() {
+  const a = active; if (!a) return;
+  active = null; clearInterval(a.timer);
+  const peak = a.stopLevel();
+  const track = a.stream.getAudioTracks()[0], info = track ? `${track.label || 'unnamed device'}, ${track.readyState}${track.muted ? ', muted' : ''}` : 'no audio track';
+  try {
+    if (a.rec.state !== 'inactive') {
+      const stopped = new Promise(ok => { a.rec.onstop = ok; });
+      a.rec.stop();
+      await Promise.race([stopped, new Promise(ok => setTimeout(ok, 3000))]);
+    }
+  } finally { a.stream.getTracks().forEach(t => t.stop()); }
+  const blob = new Blob(a.chunks, {type: a.rec.mimeType || 'audio/webm'});
+  if (!blob.size) {
+    ui[a.stem].idle();
+    flash(`No audio was captured (${info}; recorder ${a.rec.state}; ${a.chunks.length} chunk(s); peak level ${peak.toFixed(3)}). ` +
+      (peak < 0.01 ? 'The microphone is sending silence: check the Windows microphone privacy setting, the selected input device, and whether another app is using it.' : 'Try another browser.'));
+    return;
+  }
+  ui[a.stem].setAudio(blob);
+  idb.put(a.stem, blob);
+}
+addEventListener('beforeunload', ev => { if (active) { ev.preventDefault(); ev.returnValue = ''; } });
+
+/* ---------- export: answers.csv + audio in a ZIP (stored, no compression) ---------- */
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = crcTable[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [], u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), size = u32(f.data.length);
+    const head = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...size, ...size, ...u16(name.length), ...u16(0), ...name]);
+    central.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...size, ...size, ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...name]));
+    parts.push(head, f.data); offset += head.length + f.data.length;
+  }
+  const cLen = central.reduce((n, c) => n + c.length, 0);
+  return new Blob([...parts, ...central, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cLen), ...u32(offset), 0, 0])], {type: 'application/zip'});
+}
+const q = v => { v = String(v ?? ''); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+$('#export').addEventListener('click', async () => {
+  if (active) await stopRec();
+  const files = [], audioName = {};
+  for (const e of P.entries) {
+    const b = blobs.get(e.stem); if (!b) continue;
+    audioName[e.stem] = `audio/${e.stem}.${/mp4/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'}`;
+    files.push({name: audioName[e.stem], data: new Uint8Array(await b.arrayBuffer())});
+  }
+  const rows = ['image,answer,audio', ...P.entries.map(e => [e.stem, saved[e.stem], audioName[e.stem]].map(q).join(','))];
+  files.unshift({name: 'designer-answers.csv', data: new TextEncoder().encode('﻿' + rows.join('\r\n') + '\r\n')});
+  saveBlob(makeZip(files), 'designer-answers.zip');
+});
+$('#list').append(...P.entries.map(entry));
+updateCount();
+})();
+</script>
+</body>
+</html>

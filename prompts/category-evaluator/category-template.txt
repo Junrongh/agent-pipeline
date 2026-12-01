@@ -1,0 +1,14 @@
+固定类别：{{id}}｜{{name}}
+版本：{{version}}
+适用：{{inclusion}}
+排除：{{exclusion}}
+允许变化：{{allowed_variation}}
+易错点：{{common_mistake}}
+
+具体颜色、尺度、铺法和纹理目标来自随运行数据提供的冻结reference目标（frozen_reference_targets）及reference图像。项目及量表固定，不生成或读取逐reference人工标准卡。
+【固定评价项目】
+{{criteria}}
+【输出schema全文】
+{{schema}}
+【调用约定】
+运行数据只包含类别选择、交付合同、项目启用状态、冻结的reference目标及实际图像清单。只评价一个reference–candidate对；无需提供reference编号。

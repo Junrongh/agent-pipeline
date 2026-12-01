@@ -1,0 +1,1 @@
+Inspect the directly attached images in this order ({{order}}). These attachments are the image inputs; do not obtain other images.

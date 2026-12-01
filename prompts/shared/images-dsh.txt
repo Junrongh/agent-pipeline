@@ -1,0 +1,1 @@
+Use reference_image_assistant to inspect the named images via read_image.

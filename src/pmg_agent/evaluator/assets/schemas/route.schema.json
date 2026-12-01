@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "properties": {
+    "reference_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "selected",
+        "needs_review",
+        "out_of_scope"
+      ]
+    },
+    "category_id": {
+      "enum": [
+        "WOOD",
+        "WOOD_LAYOUT",
+        "STONE_VEIN",
+        "STONE_GRAIN",
+        "MASONRY",
+        "PATTERN",
+        "TEXTILE",
+        "LAYERED",
+        "RELIEF",
+        null
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "visible_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "WOOD",
+          "WOOD_LAYOUT",
+          "STONE_VEIN",
+          "STONE_GRAIN",
+          "MASONRY",
+          "PATTERN",
+          "TEXTILE",
+          "LAYERED",
+          "RELIEF"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "reference_sha256",
+    "status",
+    "category_id",
+    "confidence",
+    "visible_evidence",
+    "alternatives",
+    "uncertainties"
+  ],
+  "additionalProperties": false
+}

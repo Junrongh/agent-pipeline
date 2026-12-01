@@ -1,0 +1,294 @@
+固定类别：TEXTILE｜织物、地毯与织物状表面
+版本：category-prompt-library-v3
+适用：纤维、织圈、织线或孔隙可辨；可同时有装饰图案。
+排除：仅有条纹/几何但无织物证据用PATTERN；无法辨认细节与基材则待确认。
+允许变化：允许细纤维扰动；保持织纹尺度、孔隙关系和主要图案秩序。
+易错点：不能用只有宏观图案的结果代替织造层次；不能用锐化噪点证明纤维正确。
+
+具体颜色、尺度、铺法和纹理目标来自随运行数据提供的冻结reference目标（frozen_reference_targets）及reference图像。项目及量表固定，不生成或读取逐reference人工标准卡。
+【固定评价项目】
+[
+  {
+    "id": "C1",
+    "name": "组织与结构",
+    "instruction": "读取宏观图案或局部有序织纹；无装饰图案时检查连续表面组织，不虚构花纹。",
+    "critical": true,
+    "activation": "always"
+  },
+  {
+    "id": "C2",
+    "name": "尺度与比例",
+    "instruction": "比较织圈/纤维束尺度、孔隙、条带和图案比例。",
+    "critical": false,
+    "activation": "always"
+  },
+  {
+    "id": "C3",
+    "name": "材质形态",
+    "instruction": "检查参考可见纤维、织圈和细纹层次，不凭空指定织法。",
+    "critical": true,
+    "activation": "always"
+  },
+  {
+    "id": "C4",
+    "name": "方向与空间关联",
+    "instruction": "比较横竖织纹、局部纤维与宏观图案的关联；某一层不可辨则明确证据不足。",
+    "critical": false,
+    "activation": "always"
+  },
+  {
+    "id": "C5",
+    "name": "颜色与层次",
+    "instruction": "比较织物底、图案配色与交点明暗关系。",
+    "critical": false,
+    "activation": "always"
+  },
+  {
+    "id": "C6",
+    "name": "边界与局部细节",
+    "instruction": "比较纤维边缘、孔隙及图案轮廓，区分合理柔软边缘与整体模糊。",
+    "critical": false,
+    "activation": "always"
+  },
+  {
+    "id": "T1",
+    "name": "周期边界连续性",
+    "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+    "critical": false,
+    "activation": "tiling_required"
+  },
+  {
+    "id": "T2",
+    "name": "大面积重复",
+    "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+    "critical": false,
+    "activation": "tiling_required"
+  },
+  {
+    "id": "E1",
+    "name": "精确空间对应",
+    "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+    "critical": false,
+    "activation": "exact_layout_required"
+  }
+]
+【输出schema全文】
+{
+  "type": "object",
+  "properties": {
+    "category_id": {
+      "enum": [
+        "WOOD",
+        "WOOD_LAYOUT",
+        "STONE_VEIN",
+        "STONE_GRAIN",
+        "MASONRY",
+        "PATTERN",
+        "TEXTILE",
+        "LAYERED",
+        "RELIEF"
+      ]
+    },
+    "reference_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category_fit": {
+      "enum": [
+        "consistent",
+        "uncertain",
+        "mismatch"
+      ]
+    },
+    "input_issues": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "rated",
+              "not_applicable",
+              "evidence_insufficient",
+              "criterion_ambiguous"
+            ]
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4
+          },
+          "candidate_observation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "difference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "view_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "region": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "view_id",
+                "region"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "not_assessed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "score",
+          "candidate_observation",
+          "difference",
+          "evidence",
+          "reason",
+          "confidence"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "rated"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "candidate_observation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "difference": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "evidence": {
+                  "minItems": 2
+                },
+                "confidence": {
+                  "enum": [
+                    "high",
+                    "medium",
+                    "low"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "score": {
+                  "type": "null"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "confidence": {
+                  "const": "not_assessed"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 9,
+      "maxItems": 9
+    },
+    "priority_improvements": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "criterion_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "criterion_ids",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "category_id",
+    "reference_sha256",
+    "candidate_id",
+    "category_fit",
+    "input_issues",
+    "criteria",
+    "priority_improvements"
+  ],
+  "additionalProperties": false
+}
+【调用约定】
+运行数据只包含类别选择、交付合同、项目启用状态、冻结的reference目标及实际图像清单。只评价一个reference–candidate对；无需提供reference编号。

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema_version", "agent", "stem", "status", "run", "input", "pmg", "images", "sessions", "validation", "errors"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "agent": {"enum": ["codex", "dsh", "claude", "gemini"]},
+    "stem": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "status": {"enum": ["pending", "running", "failed", "completed"]},
+    "run": {
+      "type": "object",
+      "required": ["model", "cli_version", "mode", "started_at", "ended_at", "attempts"],
+      "properties": {
+        "model": {"type": ["string", "null"]},
+        "cli_version": {"type": ["string", "null"]},
+        "mode": {"type": ["string", "null"]},
+        "backend": {"const": "pysbs"},
+        "started_at": {"anyOf": [{"type": "null"}, {"type": "string", "format": "date-time"}]},
+        "ended_at": {"anyOf": [{"type": "null"}, {"type": "string", "format": "date-time"}]},
+        "attempts": {"type": "integer", "minimum": 0},
+        "evaluator": {
+          "description": "Runner-managed: whether this task gets independent evaluator feedback.",
+          "type": "object", "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "reason": {"type": "string"},
+            "mode": {"enum": ["open-rubric", "prompted", 0]},
+            "judge_agent": {"type": "string"},
+            "rubric_version": {"type": "string"},
+            "rubric_sha256": {"$ref": "#/$defs/hash"},
+            "match_mode": {"enum": ["texture", "layout"]},
+            "card": {"type": "string", "description": "The reference card (card.json) this run was frozen against."},
+            "judge_model": {"type": "string"},
+            "library_version": {"type": "string"},
+            "targets_sha256": {"$ref": "#/$defs/hash"},
+            "store_entry": {"type": "string"},
+            "deliver_round": {"type": "boolean"},
+            "review": {"enum": ["replaced"], "description": "replaced: the judge reviews every round and the agent writes work records only."},
+            "delivered_by": {"enum": ["judge"]},
+            "card_wait_seconds": {"type": "integer", "minimum": 0, "description": "Additional time for a pending reference card in round zero."},
+            "wait_timeout_seconds": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+    "input": {
+      "type": "object", "required": ["path", "sha256"],
+      "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/hash"}}
+    },
+    "pmg": {
+      "type": "object", "required": ["path", "graph_id", "dependencies"],
+      "properties": {
+        "path": {"$ref": "#/$defs/path"}, "graph_id": {"type": ["string", "null"]},
+        "dependencies": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "images": {
+      "type": "object", "required": ["reference", "render", "comparison", "settings"],
+      "properties": {
+        "reference": {"$ref": "#/$defs/path"}, "render": {"$ref": "#/$defs/path"}, "comparison": {"$ref": "#/$defs/path"},
+        "settings": {
+          "type": "object", "required": ["channel", "width", "height", "bit_depth", "color_space"],
+          "properties": {
+            "channel": {"type": "string", "minLength": 1}, "width": {"type": "integer", "minimum": 1},
+            "height": {"type": "integer", "minimum": 1}, "bit_depth": {"type": "integer", "enum": [8, 16, 32]},
+            "color_space": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "sessions": {
+      "type": "array", "items": {
+        "type": "object", "required": ["id", "source", "path", "sha256"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1}, "source": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    },
+    "validation": {
+      "type": "object", "required": ["files", "designer_open", "compile", "render", "visual"],
+      "properties": {
+        "files": {"$ref": "#/$defs/check"}, "designer_open": {"$ref": "#/$defs/check"},
+        "compile": {"$ref": "#/$defs/check"}, "render": {"$ref": "#/$defs/check"}, "visual": {"$ref": "#/$defs/check"}
+      }
+    },
+    "errors": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "path": {"anyOf": [{"type": "null"}, {"type": "string", "minLength": 1}]},
+    "hash": {"anyOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-f0-9]{64}$"}]},
+    "check": {
+      "type": "object", "required": ["status", "evidence"],
+      "properties": {
+        "status": {"enum": ["not_checked", "passed", "failed"]},
+        "evidence": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+Open only the following supplied image files for visual inspection, in the listed order: {{listing}}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Round work record",
+  "description": "Agent-written record of what one round changed (one successful build of a changed build.py), stored as rounds/round-<k>.json in the task workspace of a task whose evaluator replaces the agent's own review (run.evaluator.review = replaced). The judge reviews the render, decides stop and chooses the delivered round; the agent writes no observations, comparison, verdict, stop decision or suggestions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["round", "build", "based_on_round", "addressed", "changes"],
+  "properties": {
+    "round": {"type": "integer", "minimum": 0},
+    "build": {"type": "string", "pattern": "^[0-9]{3,}$"},
+    "based_on_round": {"description": "The round whose build.py this round edited: normally the previous one, an earlier one after a revert, null in round 0.", "type": ["integer", "null"], "minimum": 0},
+    "addressed": {
+      "description": "Every improvement (r<j>-e<n>) the judge listed for the previous reviewed round that this round must take up, and what became of it; empty in round 0.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["suggestion", "status", "note"],
+        "properties": {
+          "suggestion": {"$ref": "#/$defs/improvement_ref"},
+          "status": {"enum": ["done", "partial", "skipped"]},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "changes": {
+      "description": "Graph-level edits relative to the based-on round; in round 0, the modules built.",
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["module", "kind", "description", "suggestion"],
+        "properties": {
+          "module": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["add_module", "remove_module", "replace_module", "tune_parameters", "rewire",
+                            "restructure", "revert"]},
+          "description": {"type": "string", "minLength": 1},
+          "suggestion": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/improvement_ref"}]}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"round": {"const": 0}}},
+     "then": {"properties": {"based_on_round": {"const": null}, "addressed": {"maxItems": 0}}},
+     "else": {"properties": {"based_on_round": {"type": "integer"}}}}
+  ],
+  "$defs": {
+    "improvement_ref": {"description": "A judge improvement r<j>-e<n>.", "type": "string", "pattern": "^r[0-9]+-e[0-9]+$"}
+  }
+}

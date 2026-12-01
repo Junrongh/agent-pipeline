@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PMG · SBS Graphs</title><style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19222e;--panel2:#141b25;--muted:#a7b5c7;--line:#344254;--accent:#9adbcf;--warn:#ffcf8a;--bad:#ffb7ab}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:#eaf0f7;font:14px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:260px 1fr 320px;grid-template-rows:auto 1fr;height:100vh}
+body.embed{grid-template-columns:1fr 320px;grid-template-rows:1fr}body.embed header.top,body.embed nav{display:none}
+header.top{grid-column:1/-1;display:flex;align-items:baseline;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line)}header.top h1{font-size:18px;margin:0}header.top span{color:var(--muted);font-size:12px}
+nav{overflow:auto;border-right:1px solid var(--line);padding:10px}nav h2{font-size:12px;color:var(--muted);letter-spacing:.1em;margin:14px 6px 6px}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:7px;padding:6px 8px;cursor:pointer}
+nav button:hover{background:var(--panel)}nav button[aria-current=true]{border-color:var(--accent);background:var(--panel)}nav small{color:var(--muted);white-space:nowrap}nav .w{color:var(--warn)}
+main{display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:0}
+.head{display:flex;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:flex-start}
+.head figure{margin:0;width:120px}.head img{width:120px;height:120px;object-fit:contain;background:#0b1017;border-radius:6px;display:block}.head figcaption{font-size:11px;color:var(--muted)}
+.head .empty{width:120px;height:120px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:12px}
+.facts{flex:1;min-width:0}.facts h2{margin:0 0 4px;font-size:17px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--muted)}.chip b{color:#eaf0f7}
+.warnings{margin:4px 0 0;padding-left:18px;color:var(--warn);font-size:12px;max-height:72px;overflow:auto}
+.stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(circle,#1b2532 1px,transparent 1px) 0 0/22px 22px}
+.stage svg{width:100%;height:100%;cursor:grab;display:block}.stage svg.drag{cursor:grabbing}
+.tools{position:absolute;top:10px;left:10px;display:flex;gap:6px}.tools button{font:inherit;font-size:12px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}.tools button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.tools button:disabled{opacity:.4;cursor:default}
+.node rect{stroke:#4a5a6e;stroke-width:1.2;rx:7}.node text{fill:#eaf0f7;font-size:12px;pointer-events:none}.node text.sub{fill:var(--muted);font-size:10px}
+.node.filter rect{fill:#253041}.node.instance rect{fill:#1f3550}.node.output rect{fill:#1f4a40}.node.input rect{fill:#4a3a1f}.node.unknown rect{fill:#3a2a3a}
+.node.dead rect{stroke:var(--warn);stroke-dasharray:4 3;opacity:.55}.node.dead text{opacity:.6}.node.sel rect{stroke:var(--accent);stroke-width:2.5}.node{cursor:pointer}
+.edge{fill:none;stroke:#62748a;stroke-width:1.4;opacity:.75}.edge.hot{stroke:var(--accent);opacity:1;stroke-width:2.2}.port{fill:#9fb0c4;font-size:9px}
+.frame rect{fill:rgba(80,80,160,.08);stroke:rgba(140,140,220,.35)}.frame text{fill:#b9b9ee;font-size:13px}
+aside{border-left:1px solid var(--line);overflow:auto;padding:12px 14px;background:var(--panel2)}aside h3{margin:0 0 4px;font-size:15px}aside .muted{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}td{border-bottom:1px solid var(--line);padding:4px 2px;vertical-align:top;overflow-wrap:anywhere}td:first-child{color:var(--muted);width:42%}.dyn{color:var(--warn)}
+a{color:var(--accent)}
+.chips.usage .chip{border-color:#3b5568}.dim{color:var(--muted)}#overview .w{color:var(--warn);font-size:11px}
+#overview{display:none;overflow:auto;padding:16px 20px}#overview h2{margin:0 0 4px;font-size:17px}
+#overview table{font-size:13px}#overview th{text-align:right;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}#overview th.l,#overview td.l{text-align:left}
+#overview td{text-align:right;padding:6px 8px;width:auto;color:#eaf0f7;white-space:nowrap}#overview td:first-child{width:auto}#overview tr.total td{border-top:2px solid var(--line);font-weight:600}
+body.ov main{grid-column:2/4;grid-template-rows:1fr}body.ov aside,body.ov main>.head,body.ov .stage{display:none}body.ov #overview{display:block}
+</style></head><body>
+<header class="top"><h1>SBS Graphs</h1><span>Generated from each case's &lt;stem&gt;.sbs.json · structural checks only; not proof that the graph compiles or renders correctly</span></header>
+<nav id="list"></nav>
+<main><div id="overview"></div><div class="head" id="head"></div><div class="stage"><div class="tools"><button id="fit">Fit</button><button id="auto" aria-pressed="true">Auto layout</button><button id="gui" aria-pressed="false">Designer layout</button></div><svg id="svg"><g id="view"></g></svg></div></main>
+<aside id="side"></aside>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg',W=176,H=46;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let current=null,mode='auto',selected=null,view={x:0,y:0,k:1};
+const num=v=>v==null?'—':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e4?(v/1e3).toFixed(1)+'k':String(v);
+const tok=v=>`<span title="${v==null?'unavailable':v.toLocaleString('en-US')}">${num(v)}</span>`;
+// usage.json input includes cache read/write; uncached = input - cache_read - cache_write.
+const uncached=t=>t.input==null?null:t.input-(t.cache_read||0)-(t.cache_write||0);
+const usd=m=>!m?'—':m.usd!=null?'$'+m.usd.toFixed(3):m.known_usd!=null?'≥ $'+m.known_usd.toFixed(3):'n/a';
+const costNote=m=>!m?'':m.complete?m.status:`${m.status||'unknown'}, incomplete`;
+let sortKey='stem',sortDir=1;
+const fmt=v=>Array.isArray(v)?v.map(x=>typeof x==='number'?+x.toFixed(4):x).join(', '):typeof v==='number'?+v.toFixed(4):String(v);
+
+function renderList(){
+  const groups={};for(const e of DATA)(groups[e.stem]??=[]).push(e);
+  $('list').innerHTML=`<button data-id="overview" aria-current="${current===null}"><span>Usage overview</span><small>${DATA.length} cases</small></button>`+Object.keys(groups).sort().map(stem=>`<h2>Reference ${esc(stem)}</h2>`+groups[stem].map(e=>{
+    const g=e.summary.graphs[0]||{stats:{},warnings:[]};const w=e.summary.graphs.reduce((n,g)=>n+g.warnings.length,0);
+    return `<button data-id="${esc(e.id)}" aria-current="${!!current&&current.id===e.id}"><span>${esc(e.agent)}<br><small>${esc(e.model)}</small></span><small>${g.stats.nodes??0} nodes${w?`<br><span class="w">⚠ ${w}</span>`:''}</small></button>`}).join('')).join('');
+  for(const b of $('list').querySelectorAll('button'))b.onclick=()=>{location.hash=b.dataset.id};
+}
+
+function layoutAuto(g){
+  const ids=g.nodes.map(n=>n.uid),pred={},succ={};for(const id of ids){pred[id]=[];succ[id]=[]}
+  for(const e of g.edges)if(pred[e.to]&&succ[e.from]){pred[e.to].push(e.from);succ[e.from].push(e.to)}
+  const rank={},visiting=new Set();
+  const r=id=>{if(id in rank)return rank[id];if(visiting.has(id))return 0;visiting.add(id);rank[id]=pred[id].length?Math.max(...pred[id].map(r))+1:0;return rank[id]};
+  ids.forEach(r);
+  const cols=[];for(const id of ids)(cols[rank[id]]??=[]).push(id);
+  const order={};const setOrder=()=>cols.forEach(c=>c&&c.forEach((id,i)=>order[id]=i));setOrder();
+  const bary=(id,nb)=>nb[id].length?nb[id].reduce((s,x)=>s+order[x],0)/nb[id].length:order[id];
+  for(let pass=0;pass<6;pass++){const nb=pass%2?succ:pred;const seq=pass%2?[...cols].reverse():cols;
+    for(const c of seq)if(c){c.sort((a,b)=>bary(a,nb)-bary(b,nb));c.forEach((id,i)=>order[id]=i)}}
+  const tall=Math.max(...cols.map(c=>c?c.length:0)),pos={};
+  cols.forEach((c,x)=>c&&c.forEach((id,i)=>pos[id]=[x*250,(i+(tall-c.length)/2)*80]));
+  return pos;
+}
+function layoutGui(g){
+  // Nodes saved without GUILayout (often the output bridge) go right of / left of the positioned ones.
+  const pos={},placed=g.nodes.filter(n=>n.position);for(const n of placed)pos[n.uid]=n.position;
+  const xs=placed.map(n=>n.position[0]),ys=placed.map(n=>n.position[1]),midY=(Math.min(...ys)+Math.max(...ys))/2;
+  let k=0;for(const n of g.nodes)if(!n.position)pos[n.uid]=[n.kind==='output'?Math.max(...xs)+250:Math.min(...xs)-250,midY+(k++)*80];
+  return pos}
+function canGui(g){return g.nodes.length&&g.nodes.filter(n=>n.position).length*2>=g.nodes.length}
+
+function liveSet(g){
+  const up={};for(const e of g.edges)(up[e.to]??=[]).push(e.from);
+  const live=new Set(),st=g.nodes.filter(n=>n.kind==='output').map(n=>n.uid);
+  while(st.length){const id=st.pop();if(!live.has(id)){live.add(id);st.push(...(up[id]||[]))}}return live;
+}
+
+function draw(){
+  const g=current.summary.graphs[0];const svgView=$('view');svgView.innerHTML='';if(!g)return;
+  const gui=mode==='gui'&&canGui(g);const pos=gui?layoutGui(g):layoutAuto(g);const live=liveSet(g);
+  const ins={};for(const e of g.edges)(ins[e.to]??=[]).push(e);
+  let html='';
+  if(gui)for(const f of g.frames)if(f.position&&f.size){const [w,h]=f.size.split(' ').map(Number);html+=`<g class="frame"><rect x="${f.position[0]}" y="${f.position[1]}" width="${w}" height="${h}" rx="6"/><text x="${f.position[0]+8}" y="${f.position[1]+18}">${esc(f.title)}</text></g>`}
+  for(const e of g.edges){const a=pos[e.from],b=pos[e.to];if(!a||!b)continue;
+    const list=ins[e.to],i=list.indexOf(e),py=b[1]+H*(i+1)/(list.length+1);
+    const x1=a[0]+W,y1=a[1]+H/2,x2=b[0],dx=Math.max(40,Math.abs(x2-x1)/2);
+    html+=`<path class="edge" data-a="${e.from}" data-b="${e.to}" d="M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${py} ${x2},${py}"/>`;
+    if(list.length>1)html+=`<text class="port" x="${x2-4}" y="${py-3}" text-anchor="end">${esc(e.to_input)}</text>`}
+  for(const n of g.nodes){const p=pos[n.uid];if(!p)continue;
+    const sub=n.kind==='filter'?'filter':n.kind==='instance'?'instance':n.kind==='output'?(n.usage||'output'):n.kind;
+    const dyn=n.params.filter(x=>x.dynamic).length;
+    html+=`<g class="node ${n.kind}${live.has(n.uid)?'':' dead'}${selected===n.uid?' sel':''}" data-uid="${n.uid}" transform="translate(${p[0]},${p[1]})"><rect width="${W}" height="${H}"/><text x="10" y="19">${esc(n.name).slice(0,24)}</text><text class="sub" x="10" y="35">${esc(sub)} · ${n.params.length} params${dyn?` · ƒ${dyn}`:''}</text></g>`}
+  svgView.innerHTML=html;
+  for(const el of svgView.querySelectorAll('.node'))el.onclick=ev=>{ev.stopPropagation();select(el.dataset.uid)};
+  highlight();
+}
+
+function highlight(){
+  for(const el of $('view').querySelectorAll('.edge'))el.classList.toggle('hot',!!selected&&(el.dataset.a===selected||el.dataset.b===selected));
+  for(const el of $('view').querySelectorAll('.node'))el.classList.toggle('sel',el.dataset.uid===selected);
+}
+
+function select(uid){selected=uid;highlight();renderSide()}
+
+function usagePanel(u){
+  if(!u)return '<h3>Usage</h3><p class="muted">No usage.json for this case.</p>';
+  const t=u.tokens,row=(k,v)=>`<tr><td>${k}</td><td>${v}</td></tr>`;
+  return `<h3>Usage</h3><div class="muted">${u.attempts} attempt(s) · ${esc(u.completeness||'')} · cost ${esc(costNote(u.money))}</div><table>
+  ${row('Input (incl. cache)',tok(t.input))}${row('Uncached input',tok(uncached(t)))}${row('Cache read',tok(t.cache_read))}${row('Cache write',tok(t.cache_write))}
+  ${row('Output',tok(t.output))}${row('Reasoning',tok(t.reasoning))}${row('Cost (USD)',usd(u.money))}</table>
+  ${u.models.length>1?`<h3 style="margin-top:14px">By model</h3><table>${u.models.map(m=>`<tr><td>${esc(m.model)}</td><td>in ${tok(m.tokens.input)} · cached ${tok(m.tokens.cache_read)} · out ${tok(m.tokens.output)}<br>${usd(m.money)}</td></tr>`).join('')}</table>`:''}`;
+}
+
+function renderSide(){
+  const g=current.summary.graphs[0];if(!g){$('side').innerHTML='';return}
+  const n=g.nodes.find(n=>n.uid===selected);
+  if(!n){
+    $('side').innerHTML=usagePanel(current.usage)+`<h3 style="margin-top:16px">Exposed parameters (${g.inputs.length})</h3><table>${g.inputs.map(i=>`<tr><td>${esc(i.label||i.identifier)}<br><span class="muted">${esc(i.type)}</span></td><td>${esc(fmt(i.default))}</td></tr>`).join('')||'<tr><td colspan=2>none</td></tr>'}</table>
+    <h3 style="margin-top:16px">Filter usage</h3><table>${Object.entries(g.stats.filters).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table>
+    <h3 style="margin-top:16px">Library nodes</h3><table>${Object.entries(g.stats.instances).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')||'<tr><td colspan=2>none</td></tr>'}</table>
+    <p class="muted">Click a node to see its parameters.</p>`;return}
+  const name=uid=>{const m=g.nodes.find(x=>x.uid===uid);return m?m.name:`missing ${uid}`};
+  const inEdges=g.edges.filter(e=>e.to===n.uid),outEdges=g.edges.filter(e=>e.from===n.uid);
+  $('side').innerHTML=`<h3>${esc(n.name)}</h3><div class="muted">${esc(n.kind)} · uid ${esc(n.uid)}${n.path?`<br>${esc(n.path)}`:''}</div>
+  <table>${n.params.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.dynamic?`<span class="dyn">ƒ ${esc(p.functions.join(' → '))}</span>${p.refs.length?`<br>reads ${esc(p.refs.join(', '))}`:''}`:esc(fmt(p.value))}</td></tr>`).join('')||'<tr><td colspan=2>all defaults</td></tr>'}</table>
+  <h3 style="margin-top:14px">Inputs</h3><table>${inEdges.map(e=>`<tr><td>${esc(e.to_input)}</td><td>${esc(name(e.from))}</td></tr>`).join('')||'<tr><td colspan=2>none</td></tr>'}</table>
+  <h3 style="margin-top:14px">Downstream</h3><table>${outEdges.map(e=>`<tr><td>${esc(name(e.to))}</td><td>${esc(e.to_input)}</td></tr>`).join('')||'<tr><td colspan=2>none</td></tr>'}</table>`;
+}
+
+function renderHead(){
+  const e=current,g=e.summary.graphs[0]||{stats:{kinds:{}},warnings:[],inputs:[],outputs:[]};
+  const pic=(src,label)=>src?`<figure><img src="${src}" alt="${label}"><figcaption>${label}</figcaption></figure>`:`<figure><div class="empty">No ${label.toLowerCase()}</div><figcaption>${label}</figcaption></figure>`;
+  const s=g.stats,chip=(k,v)=>`<span class="chip">${k} <b>${esc(v)}</b></span>`;
+  $('head').innerHTML=pic(e.reference,'Reference')+pic(e.render,'Render')+`<div class="facts"><h2>${esc(e.agent)} · ${esc(e.model)} · ${esc(e.stem)}</h2>
+  <div class="muted" style="color:var(--muted);font-size:12px">Graph ${esc(g.identifier)}${e.summary.graphs.length>1?` (${e.summary.graphs.length} graphs; showing the first)`:''} · status ${esc(e.status||'no manifest')} · <a href="${e.sbs}">Download SBS</a></div>
+  <div class="chips">${chip('nodes',s.nodes)}${chip('edges',s.edges)}${chip('filter',s.kinds.filter||0)}${chip('library',s.kinds.instance||0)}${chip('function params',s.dynamic_params)}${chip('exposed params',g.inputs.length)}${chip('outputs',g.outputs.map(o=>o.usage||o.identifier).join(', ')||'none')}${g.output_size?chip('size',g.output_size.join('×')):''}${chip('dependencies',e.summary.package.dependencies.length)}</div>
+  ${e.usage?`<div class="chips usage">${chip('input',num(e.usage.tokens.input))}${chip('cached',num(e.usage.tokens.cache_read))}${chip('output',num(e.usage.tokens.output))}${chip('cost',usd(e.usage.money))}${chip('attempts',e.usage.attempts)}</div>`:'<div class="dim" style="font-size:12px">No usage.json</div>'}
+  ${g.warnings.length?`<ul class="warnings">${g.warnings.map(w=>`<li>${esc(w.message)}</li>`).join('')}</ul>`:'<div style="color:var(--accent);font-size:12px">No structural warnings</div>'}</div>`;
+}
+
+function applyView(){$('view').setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`)}
+function fit(){const b=$('view').getBBox(),r=$('svg').getBoundingClientRect();if(!b.width)return;
+  view.k=Math.min(1.4,Math.min((r.width-60)/b.width,(r.height-60)/b.height));view.x=(r.width-b.width*view.k)/2-b.x*view.k;view.y=(r.height-b.height*view.k)/2-b.y*view.k;applyView()}
+
+const COLS=[['case','Case',1],['attempts','Attempts'],['input','Input'],['uncached','Uncached'],['cache_read','Cached'],['cache_write','Cache write'],['output','Output'],['reasoning','Reasoning'],['cost','Cost (USD)'],['nodes','Nodes'],['warnings','Warnings']];
+function overviewRow(e){const u=e.usage,t=u?u.tokens:{},g=e.summary.graphs[0];
+  return {e,stem:e.stem,case:`${e.stem} ${e.agent} ${e.model}`,attempts:u?u.attempts:null,input:t.input,uncached:u?uncached(t):null,cache_read:t.cache_read,cache_write:t.cache_write,
+    output:t.output,reasoning:t.reasoning,cost:u?(u.money.usd??u.money.known_usd):null,nodes:g?g.stats.nodes:null,warnings:e.summary.graphs.reduce((n,g)=>n+g.warnings.length,0)}}
+function renderOverview(){
+  const rows=DATA.map(overviewRow).sort((a,b)=>{const x=a[sortKey],y=b[sortKey];if(x==null)return 1;if(y==null)return -1;return (x<y?-1:x>y?1:a.case<b.case?-1:1)*sortDir});
+  const sum=k=>rows.reduce((n,r)=>n+(r[k]||0),0),unpriced=rows.filter(r=>!r.e.usage||!r.e.usage.money.complete).length;
+  const cell=(r,k)=>k==='cost'?`${usd(r.e.usage&&r.e.usage.money)}${r.e.usage&&!r.e.usage.money.complete?' <span class="dim">*</span>':''}`:k==='attempts'||k==='nodes'||k==='warnings'?(r[k]??'—'):tok(r[k]);
+  $('overview').innerHTML=`<h2>Usage overview</h2><p class="dim" style="font-size:12px;margin:0 0 8px">From each case's usage.json. Input includes cache reads and writes; Uncached = Input − Cached − Cache write. Cost is an API-equivalent estimate, not a bill; * means the cost is incomplete or unavailable; "partial" means token totals are known subtotals only. Click a column to sort.</p>
+  <table><thead><tr>${COLS.map(([k,l,left])=>`<th class="${left?'l':''}" data-k="${k}">${l}${sortKey===k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r=>`<tr><td class="l"><a href="#${esc(r.e.id)}">${esc(r.e.stem)} · ${esc(r.e.agent)}</a>${r.e.usage&&r.e.usage.completeness==='partial'?' <span class="w" title="usage.json is missing native or model evidence; token totals are known subtotals">partial</span>':''}<br><span class="dim">${esc(r.e.model)}</span></td>${COLS.slice(1).map(([k])=>`<td>${cell(r,k)}</td>`).join('')}</tr>`).join('')}
+  <tr class="total"><td class="l">Total (${rows.length})</td><td>${sum('attempts')}</td>${['input','uncached','cache_read','cache_write','output','reasoning'].map(k=>`<td>${tok(sum(k))}</td>`).join('')}<td>$${sum('cost').toFixed(3)}${unpriced?` <span class="dim">* ${unpriced} unpriced</span>`:''}</td><td>${sum('nodes')}</td><td>${sum('warnings')}</td></tr></tbody></table>`;
+  for(const th of $('overview').querySelectorAll('th'))th.onclick=()=>{sortDir=sortKey===th.dataset.k?-sortDir:1;sortKey=th.dataset.k;renderOverview()};
+}
+
+function open(id){
+  if(id==='overview'||!DATA.length){current=null;document.body.classList.add('ov');renderList();renderOverview();return}
+  document.body.classList.remove('ov');
+  current=DATA.find(e=>e.id===id)||DATA[0];if(!current)return;selected=null;
+  const g=current.summary.graphs[0];const gui=g&&canGui(g);$('gui').disabled=!gui;if(!gui&&mode==='gui')mode='auto';
+  $('auto').setAttribute('aria-pressed',mode==='auto');$('gui').setAttribute('aria-pressed',mode==='gui');
+  renderList();renderHead();draw();renderSide();fit();
+}
+
+const svg=$('svg');let drag=null;
+svg.addEventListener('mousedown',e=>{drag={x:e.clientX-view.x,y:e.clientY-view.y,moved:false};svg.classList.add('drag')});
+addEventListener('mousemove',e=>{if(!drag)return;drag.moved=true;view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView()});
+addEventListener('mouseup',()=>{svg.classList.remove('drag');setTimeout(()=>drag=null)});
+svg.addEventListener('click',()=>{if(!drag||!drag.moved)select(null)});
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,f=Math.exp(-e.deltaY*0.0015);
+  view.x=mx-(mx-view.x)*f;view.y=my-(my-view.y)*f;view.k*=f;applyView()},{passive:false});
+$('fit').onclick=fit;
+for(const [btn,m] of [['auto','auto'],['gui','gui']])$(btn).onclick=()=>{mode=m;$('auto').setAttribute('aria-pressed',m==='auto');$('gui').setAttribute('aria-pressed',m==='gui');draw();fit()};
+addEventListener('hashchange',()=>open(decodeURIComponent(location.hash.slice(1))||'overview'));
+addEventListener('resize',()=>{if(current)fit()});
+// ?embed: single-case view without header or case list, used by compare.html's dialog.
+if(new URLSearchParams(location.search).has('embed'))document.body.classList.add('embed');
+open(decodeURIComponent(location.hash.slice(1))||'overview');
+</script></body></html>

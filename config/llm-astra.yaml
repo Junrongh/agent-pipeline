@@ -1,0 +1,55 @@
+reasoning_effort: medium
+timeout_seconds: 180
+
+# openai:
+#   provider: openrouter
+#   base_url: https://openrouter.ai/api/v1
+#   model: openai/gpt-6.1-sol
+#   api_key_env: OPENAI_API_KEY
+#   sandbox: workspace-write
+#   approval_policy: on-request
+
+# Magpie alternative: replace openai below with this section.
+# openai:
+#   provider: magpie
+#   base_url: http://127.0.0.1:3425/v1
+#   model: openai/gpt-6.1-sol  # Runtime translates openai/ to codex/.
+#   sandbox: workspace-write
+#   approval_policy: on-request
+
+# Native ChatGPT login (one-time: bash scripts/start-agent.sh cli codex login).
+openai:
+  provider: chatgpt
+  fast: true
+  model: openai/gpt-6-astra  # Runtime strips openai/ for the built-in provider.
+  sandbox: workspace-write
+  approval_policy: on-request
+
+# anthropic:
+#   provider: openrouter
+#   api_key_env: CLAUDE_API_KEY
+#   cli: claude
+#   model: anthropic/claude-sonnet-5.5
+#   base_url: https://openrouter.ai/api
+
+# Local Claude subscription (token from `claude setup-token`, stored in config/.env):
+anthropic:
+  provider: subscription
+  api_key_env: CLAUDE_OAUTH_TOKEN
+  cli: claude
+  model: claude-sonnet-5-5
+
+google:
+  provider: openrouter
+  api_key_env: GOOGLE_API_KEY
+  cli: gemini
+  model: gemini-3.1-pro-preview
+  utility_model: inherit
+  base_url: http://localhost:4000
+
+deepseek:
+  provider: openrouter
+  api_key_env: DEEPSEEK_API_KEY
+  preset: standard
+  model: deepseek/deepseek-v4.1-flash
+  reference_model: deepseek/deepseek-v4.1-flash

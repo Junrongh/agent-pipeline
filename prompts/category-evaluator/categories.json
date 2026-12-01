@@ -1,0 +1,659 @@
+{
+  "WOOD": {
+    "id": "WOOD",
+    "name": "连续或局部木纹",
+    "inclusion": "可辨木材生长纹理，未见足够证据要求完整离散铺装。",
+    "exclusion": "明确板块铺法用WOOD_LAYOUT；只有模糊横带时待确认。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "从参考读取流线、宽窄纹带与可见节疤的组织；不添加无依据的板缝。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较纹带宽度、纤维密度及可见节疤尺度；不要求每例都存在节疤。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "检查纤维、弯曲、收束和参考实际可见的粗细层次，不能用普通噪声或机械平行线替代。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "比较主方向与局部弯折、节疤周围的流动；纹理不可辨时本项弃判，缺失在C3说明。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "从参考读取主色、明暗与覆盖变化；区分照明和固有色。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较可辨细纤维与纹带过渡；只评价参考支持的细节，不复制模糊。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许具体纹理相位、节疤位置的自然变化，保持形态与尺度；合同精确对应要求另行约束。",
+    "common_mistake": "不得因木材类别统一添加节疤或统一清除旧化。"
+  },
+  "WOOD_LAYOUT": {
+    "id": "WOOD_LAYOUT",
+    "name": "木地板与拼花",
+    "inclusion": "木纹与明确板块、拼接或构件布局同时可辨。",
+    "exclusion": "仅局部木纹且铺法不明用WOOD或待确认；无木纹证据的几何图案不能直接判木地板。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "从参考识别人字、直铺或其他拼花；检查板块、邻接、交错、连接及缺失，不预设某一种铺法。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较板块长宽关系、密度、缝宽和构件比例；不推断毫米尺寸。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "检查板内实际可见的自然木纹形态、纤维与纹带层次。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "检查木纹是否随板的长轴和转向变化；木纹缺失不能从板向推断正确。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "读取参考色系、逐板差异与色彩分布，不固定灰色或棕色。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "检查板缝、接头、轮廓和局部纹理清晰度；区分设计缝与异常痕迹。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许板内自然纹理相位与局部细纹变化；保持铺装结构和木纹随板转向关系。",
+    "common_mistake": "几何铺法正确不代表木纹成立；同一接头缺陷不要机械重复扣分。"
+  },
+  "STONE_VEIN": {
+    "id": "STONE_VEIN",
+    "name": "天然石脉与矿物纹理",
+    "inclusion": "主要识别特征为连续石脉、分支或矿物层带；可附带板块分区。",
+    "exclusion": "以独立骨料为主用STONE_GRAIN；石块铺装以单元网络为主用MASONRY。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "读取石脉网络、流动层带及可见板缝；把自然脉络与人造分区分开。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较粗细脉络尺度、密度、底色和矿物区覆盖。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "检查分支、弯曲、粗细变化和矿物层次，不以均匀云噪声替代。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "比较主方向、脉络连接与空间分布；不默认跨真实板缝连续。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "读取底色、脉色和明暗层级，避免照明混淆。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较细脉与矿物边缘过渡；存在板缝时检查其可见质量。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "自然石脉可改变精确位置，但保留形态、尺度、方向统计与色彩关系。",
+    "common_mistake": "不因石材名称推断矿物品种、粗糙度或真实高度。"
+  },
+  "STONE_GRAIN": {
+    "id": "STONE_GRAIN",
+    "name": "颗粒与骨料石材",
+    "inclusion": "离散小颗粒或骨料嵌入基底，整体以粒径和分布构成外观。",
+    "exclusion": "连通细长石脉用STONE_VEIN；大型石块和砂浆网络用MASONRY。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "从参考读取骨料与基底关系、聚集或分散方式；无依据不添加板缝。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较粒径分布、颗粒密度、覆盖与空白比例。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "比较颗粒形态、大小层次与基底微纹理。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "检查颗粒分散、聚集和方向偏好是否符合参考，不要求全部均匀。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "比较基底和各色颗粒的色系、对比及占比。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较颗粒边缘、内部细节和基底过渡，不用高频噪点替代骨料。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许颗粒位置重采样；保持尺寸分布、覆盖和颜色关系。",
+    "common_mistake": "不能要求颗粒石材出现连续石脉；不得把随机越强视为越好。"
+  },
+  "MASONRY": {
+    "id": "MASONRY",
+    "name": "砖瓦、石块与素面铺装",
+    "inclusion": "离散砖、瓦、石块或素面板及缝隙/搭接网络主导外观。",
+    "exclusion": "木材拼花用WOOD_LAYOUT；图案词汇主导的装饰面用PATTERN；石脉主导板材可用STONE_VEIN。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "读取规则错缝、网格、搭接或不规则单元网络；只检查参考实际采用的组织。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较单元比例、尺寸分布、砂浆/缝隙覆盖；不把不规则碎石改成整齐行列。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "比较素面、颗粒、斑驳、瓦面或破损等参考可见表面层次。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "检查表面变化与单元、缝隙、边缘的关联；仅参考有证据时检查积污/磨损位置。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "比较单元和缝隙色彩、单元间变化；波瓦明暗不能直接当固有色。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较边缘、破口、接缝与搭接轮廓，保持设计边界。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许单元内部自然变化及不规则网络的合理局部差异；整体结构、尺寸分布与覆盖保持。",
+    "common_mistake": "不统一添加旧化；无缝交付不等于抹掉真实砖缝。"
+  },
+  "PATTERN": {
+    "id": "PATTERN",
+    "name": "装饰图案与几何拼贴",
+    "inclusion": "可辨图案词汇、线条或几何构图是主要目标；基材可未知。",
+    "exclusion": "图案与可辨织造细节共同关键用TEXTILE；木构件铺装用WOOD_LAYOUT。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "从参考列出图案组成、方向、邻接和分区，检查缺失、替换和关系错误。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较线宽、单元尺寸、间距、密度、比例与负空间。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "比较图案内部或背景的可见表面表现；没有基材证据时不强迫瓷砖/织物细节。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "检查构图秩序、条列或重复关系；不默认严格无限周期，精确位置另看E1。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "比较各色及各面明暗层级、色彩面积和对比。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "检查线条、曲线、边框及交接的完整清晰程度。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "微底纹可变化；图案词汇和关系必须保留；允许的平移/裁切由合同确定。",
+    "common_mistake": "同风格但缺失主要图案不能通过；不要用设计感这一抽象词代替可观察关系。"
+  },
+  "TEXTILE": {
+    "id": "TEXTILE",
+    "name": "织物、地毯与织物状表面",
+    "inclusion": "纤维、织圈、织线或孔隙可辨；可同时有装饰图案。",
+    "exclusion": "仅有条纹/几何但无织物证据用PATTERN；无法辨认细节与基材则待确认。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "读取宏观图案或局部有序织纹；无装饰图案时检查连续表面组织，不虚构花纹。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较织圈/纤维束尺度、孔隙、条带和图案比例。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "检查参考可见纤维、织圈和细纹层次，不凭空指定织法。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "比较横竖织纹、局部纤维与宏观图案的关联；某一层不可辨则明确证据不足。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "比较织物底、图案配色与交点明暗关系。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较纤维边缘、孔隙及图案轮廓，区分合理柔软边缘与整体模糊。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许细纤维扰动；保持织纹尺度、孔隙关系和主要图案秩序。",
+    "common_mistake": "不能用只有宏观图案的结果代替织造层次；不能用锐化噪点证明纤维正确。"
+  },
+  "LAYERED": {
+    "id": "LAYERED",
+    "name": "涂层剥落与复合旧化外观",
+    "inclusion": "覆盖色层、露底、剥落或磨损的空间关系主导身份，基材未必可辨。",
+    "exclusion": "木材等基材身份明确且为主要目标时选基材类；复合重要性难定时待确认。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "读取覆盖层与露底的组织、成片残留和破口关系。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较覆盖比例、剥落斑块、细碎残留的多尺度分布。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "检查参考中的色层、剥落边缘和残留层次，不要求固定叠加层数。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "比较磨损方向、聚集和可见结构关联；不统一添加缝隙污垢。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "读取各色层、露底和暗部色彩及面积关系。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较剥落边缘、擦痕与细碎破口的清晰度和过渡。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许具体剥落位置变化，保持覆盖、尺度层次、方向和色层关系。",
+    "common_mistake": "更多脏旧或更多Blend节点不等于更符合目标。"
+  },
+  "RELIEF": {
+    "id": "RELIEF",
+    "name": "规则凸纹或编织状几何表面",
+    "inclusion": "有序小几何单元和明暗体积线索主导，未见可靠纤维身份。",
+    "exclusion": "可辨纤维/织圈用TEXTILE；平面图案主导用PATTERN。",
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "组织与结构",
+        "instruction": "读取单元形状、交织/排列与连续覆盖，检查意外大分块。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C2",
+        "name": "尺度与比例",
+        "instruction": "比较单元密度、间距、比例及方向节奏。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C3",
+        "name": "材质形态",
+        "instruction": "比较小单元可见凸纹形态和明暗体积关系。",
+        "critical": true,
+        "activation": "always"
+      },
+      {
+        "id": "C4",
+        "name": "方向与空间关联",
+        "instruction": "检查方向与单元连接的协调，避免额外不合理分区。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C5",
+        "name": "颜色与层次",
+        "instruction": "读取底色和小单元亮暗对比，记录照明混淆。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "C6",
+        "name": "边界与局部细节",
+        "instruction": "比较单元轮廓和交接；保留设计内边界并识别意外拼块。",
+        "critical": false,
+        "activation": "always"
+      },
+      {
+        "id": "T1",
+        "name": "周期边界连续性",
+        "instruction": "对照原周期直接重复的2×2图，检查设计单元、纹理与颜色跨边界接续；保留真实接缝。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "T2",
+        "name": "大面积重复",
+        "instruction": "对照4×4直接重复图，区分正常设计周期与突出的非预期斑块或内部纹理重复。",
+        "critical": false,
+        "activation": "tiling_required"
+      },
+      {
+        "id": "E1",
+        "name": "精确空间对应",
+        "instruction": "仅在合同明确要求时比较可辨结构/图案位置与方向；遵守alignment_rule约定，不自行配准或放宽要求。",
+        "critical": false,
+        "activation": "exact_layout_required"
+      }
+    ],
+    "allowed_variation": "允许不改变排列和密度的轻微表面变化。",
+    "common_mistake": "不能仅凭外观断言金属度、真实高度或法线通道合格。"
+  }
+}

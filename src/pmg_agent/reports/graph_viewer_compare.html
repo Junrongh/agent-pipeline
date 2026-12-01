@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PMG · Compare by stem</title><style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19222e;--muted:#a7b5c7;--line:#344254;--accent:#9adbcf;--warn:#ffcf8a}
+body{margin:0;background:var(--bg);color:#eaf0f7;font:13px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 18px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline}
+header h1{font-size:18px;margin:0}header a,header span{color:var(--muted);font-size:12px}
+table{border-collapse:collapse;margin:0 12px 24px}th{position:sticky;top:49px;background:var(--bg);text-align:left;font-weight:600;padding:8px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td.stem{font-weight:600;font-size:15px;white-space:nowrap}
+.cell{display:flex;gap:8px}.cell img,.cell .empty{width:150px;height:150px;object-fit:contain;background:#0b1017;border-radius:6px;display:block}
+.cell .empty,td>.empty{display:grid;place-items:center;border:1px dashed var(--line);color:var(--muted);background:none;width:150px;height:150px;border-radius:6px}
+td>img{width:150px;height:150px;object-fit:contain;background:#0b1017;border-radius:6px;display:block}
+a.pic{border:1px solid transparent;border-radius:7px}
+dialog{width:94vw;height:92vh;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit}dialog::backdrop{background:#000a}
+dialog iframe{width:100%;height:calc(100% - 36px);border:0;display:block}dialog .bar{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;border-bottom:1px solid var(--line)}dialog button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer}a.pic:hover{border-color:var(--accent)}
+.chips{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.chip{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--muted);white-space:nowrap}.chip b{color:#eaf0f7}
+td.ref,th.ref{border-right:3px solid var(--accent);padding-right:14px}td.ref+td,th.ref+th{padding-left:14px}
+.w{color:var(--warn)}
+</style></head><body>
+<header><h1>Compare by stem</h1><span id="count"></span><a href="index.html">graph viewer →</a></header>
+<dialog id="view"><div class="bar"><b id="viewTitle"></b><button id="close">Close ✕</button></div><iframe id="frame" title="case graph"></iframe></dialog>
+<table><thead><tr id="head"><th>Stem</th><th class="ref">Reference</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const DATA=__DATA__;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const num=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const byStem={};for(const c of DATA.cases)(byStem[c.stem]??={})[c.agent+'/'+c.model]=c;
+const stems=Object.keys(byStem).sort();
+document.getElementById('count').textContent=`${stems.length} stems · ${DATA.cases.length} cases`;
+document.getElementById('head').innerHTML+=DATA.models.map(m=>`<th>${esc(m)}</th>`).join('');
+function stats(u){
+  const chip=(k,v)=>`<span class="chip">${k} <b>${v}</b></span>`;
+  if(!u)return `<div class="chips">${chip('usage','—')}</div>`;
+  const t=u.tokens||{},m=u.money||{};
+  const cost=m.usd!=null?'$'+m.usd.toFixed(3)+(m.complete===false?'*':''):(m.known_usd!=null?'$'+m.known_usd.toFixed(3)+'*':'—');
+  const partial=u.completeness&&u.completeness!=='native_records'?`<span class="chip w" title="${esc(u.completeness)}">partial</span>`:'';
+  return `<div class="chips">${chip('input',num(t.input))}${chip('cached',t.input?(100*(t.cache_read||0)/t.input).toFixed(1)+'%':'—')}${chip('output',num(t.output))}${chip('cost',cost)}${partial}</div>`;
+}
+const img=(src,alt)=>src?`<img loading="lazy" src="${esc(src)}" alt="${esc(alt)}">`:'<div class="empty">no image</div>';
+document.getElementById('rows').innerHTML=stems.map(stem=>{
+  const row=byStem[stem],ref=Object.values(row).find(c=>c.reference);
+  return `<tr><td class="stem">${esc(stem)}</td><td class="ref">${img(ref&&ref.reference,'reference')}</td>`+DATA.models.map(m=>{
+    const c=row[m];if(!c)return '<td><div class="cell"><div class="empty">no case</div></div></td>';
+    return `<td><div class="cell"><a class="pic" data-id="${esc(c.id)}" href="index.html#${encodeURIComponent(c.id)}" title="open ${esc(c.id)}">${img(c.render,c.id)}</a>${stats(c.usage)}</div></td>`;
+  }).join('')+'</tr>';
+}).join('');
+const view=document.getElementById('view'),frame=document.getElementById('frame');
+document.getElementById('rows').addEventListener('click',e=>{
+  const a=e.target.closest('a.pic');if(!a)return;e.preventDefault();
+  document.getElementById('viewTitle').textContent=a.dataset.id;frame.src='index.html?embed#'+encodeURIComponent(a.dataset.id);view.showModal();
+});
+document.getElementById('close').onclick=()=>view.close();
+view.addEventListener('click',e=>{if(e.target===view)view.close()});
+view.addEventListener('close',()=>{frame.src='about:blank'});
+</script></body></html>

@@ -1,0 +1,2 @@
+
+Use the pmg read_image tool with each of these exact basenames:
