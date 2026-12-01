@@ -97,7 +97,7 @@ Draft 只接收初始构建需要的规则。Revise 的策略全文或简短提�
 
 模型输入中的 expected 是建议处置清单。如果 feedback.pending 或 feedback.review.next 与其完全相同，组装时删去这些重复副本；内容不同则保留。完整归档和 Python 校验仍使用原始上下文，观察证据、颜色测量数值、来源 build 和前后修改记录保留；模型输入会另外移除审计字段和重复解释，详见下文模型输入视图。
 
-每轮准确的 base script 和适用的节点预览信息仍完整提供，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
+每轮仍提供准确的 base script；节点拓扑改由 `list_preview_nodes()` 按需查询，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
 
 ## Frozen visual evaluator 的组合
 
@@ -203,3 +203,7 @@ texture 模式允许有记录的整体平移或相位变化，但不放宽重复
 候选 judge 只接收 observation_scope、assumptions、evidence_limitations 和 reference_card 的 summaries、objects、checks，按冻结检查的 target、reference_evidence、required、allowed_variation、evidence_scope、depends_on 判断；rule_id 不授权新增检查。原冻结包及 frozen_sha256 不变。完整 rubric 仅用于建卡，本次未对 rubric 做大幅去重。
 
 模板修改后应重新建立匹配指纹的 reference card；若配置了显式 card_store，使用新的存储目录及输出版本，不改写历史冻结卡或实际调用导出。attempt 指纹覆盖 creator、shared 及当前模式的 visual-evaluator 或 review，brief 文本独立参与输入指纹。文档与单元测试通过不证明模型视觉质量改善，仍需真实模型实验验证。
+
+冻结卡片修订支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
+
+Creator 首次 revise 使用 `revision-strategy.md`；确认同一 continuous 会话已成功执行 revise 后，后续增量调用使用 `revision-refresh.md`。允许在已有 summary/changes 字段记录 exact-script 的 trial observation，后续未渲染编辑仍为预期效果。trial 是按需上限，不要求用满；正式验收仍由 pipeline 完成。节点拓扑通过只读 `list_preview_nodes()` 按需返回，`preview_node(output_id)` 仅渲染基础图；`trial_render()` 渲染当前编辑图并返回 color_metrics，正的颜色误差 delta 表示退化，纹理 ratio 接近 1 不证明几何匹配。

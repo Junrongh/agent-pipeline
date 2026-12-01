@@ -34,8 +34,10 @@ contract:
 # one reference image, from the generic rubric in prompts/visual-evaluator/) once per reference and model; stage 2 gives
 # every check of that card one status (match, difference or uncertain) for each round's render. No scores.
 open_rubric:
-  # Maximum minor-only differences accepted at delivery; 0 disables. Revisions continue until the last round.
+  # Maximum minor-only differences accepted at delivery; 0 disables.
   accept_minor_max: 3
+  # Stop early only with no major, unknown or uncertain checks; 0 disables.
+  early_stop_minor_max: 1
   # texture: keep the structure and texture rules, allow documented random position changes; layout: also keep
   # the specified positions and instance correspondence. It is frozen into each card when the card is created.
   match_mode: texture

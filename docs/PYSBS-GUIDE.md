@@ -4,6 +4,8 @@ This reference covers pysbs 2021.2.2 as shipped with the SAT. The examples have 
 
 ## build.py skeleton
 
+Do not generate, embed, or link external resources (SVG, bitmap, or non-sbs:// packages). Structure validation allows only built-in atomic filters and installed sbs:// library graphs. Construct complex motifs with procedural nodes; the reference image is visual input only.
+
 `build.py` sits at the root of the task cwd and is run by the pipeline (do not run it yourself or call sbscooker/sbsrender). `new_document()` returns a context with the `sbs://` library path configured, the document and the graph; the document is saved where the pipeline expects it.
 
 ```python

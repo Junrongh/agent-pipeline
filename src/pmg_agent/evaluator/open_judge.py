@@ -149,7 +149,7 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
         'library_version': open_rubric.VERSION, 'rubric_version': card['rubric_version'],
         'targets_sha256': card['frozen_sha256'], 'render_sha256': file_digest(snapshot),
         'counts': count, 'criteria': criteria,
-        'improvements': open_rubric.improvements(number, [check['check_id'] for check in reference_card['checks']], criteria),
+        'improvements': open_rubric.improvements(number, [check['check_id'] for check in reference_card['checks']], criteria, reference_card['checks']),
         'frozen_targets': {check['check_id']: check['required'] for check in reference_card['checks']},
         'layer_summaries': data['layer_summaries'], 'cost': context['cost'], 'call_record': 'judge/call-record.json'}
 

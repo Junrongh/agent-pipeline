@@ -282,7 +282,7 @@ class PromptTemplateTests(unittest.TestCase):
                                  incremental=incremental, preview_ports={'output-marker': {}})
                 self.assertIn(script, prompt)
                 self.assertEqual(prompt.count('## Visual revision strategy'), 1)
-                self.assertGreater(prompt.index('## Visual revision strategy'), prompt.index('output-marker'))
+                self.assertGreater(prompt.index('## Visual revision strategy'), prompt.index('list_preview_nodes()'))
                 self.assertTrue(prompt.endswith('measurements alone do not establish visual success.'))
 
     def test_inserted_script_placeholders_are_not_reinterpreted(self):

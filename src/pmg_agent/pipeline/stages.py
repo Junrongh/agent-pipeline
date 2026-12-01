@@ -173,7 +173,8 @@ def evaluate_build(attempt, build_id, number, reference, agent, model, settings,
     inputs = {'build': build_id, 'round': number, 'reference_sha256': digest(reference),
               'render_sha256': digest(build / files.RENDER), 'script_sha256': digest(build / 'build.py'),
               'card_sha256': card['frozen_sha256'], 'judge_agent': agent, 'judge_model': model,
-              'max_rounds': max_rounds, 'accept_minor_max': settings.accept_minor_max, 'previous_review_sha256': (
+              'max_rounds': max_rounds, 'early_stop_minor_max': settings.early_stop_minor_max,
+              'accept_minor_max': settings.accept_minor_max, 'previous_review_sha256': (
                   open_rubric.sha256(open_rubric.canonical(previous_review)) if previous_review else None)}
     if inputs['render_sha256'] != record['render_sha256'] or inputs['script_sha256'] != record['script_sha256']:
         raise ValueError('build outputs changed before visual review')
@@ -211,7 +212,8 @@ def evaluate_build(attempt, build_id, number, reference, agent, model, settings,
             _save(temporary / files.FEEDBACK, feedback)
             feedback_hash = digest(temporary / files.FEEDBACK)
             result = review.derive(evaluator, feedback, card, previous_review, number >= max_rounds, feedback_hash,
-                              accept_minor_max=settings.accept_minor_max)
+                              accept_minor_max=settings.accept_minor_max,
+                              early_stop_minor_max=settings.early_stop_minor_max)
             (temporary / files.FEEDBACK_MD).write_text(open_judge.markdown(feedback), encoding='utf-8')
         _save(temporary / files.REVIEW, result)
         used = open_judge.session_usage(context)

@@ -14,9 +14,9 @@ Frozen evaluator 的参考卡协议保持不变，新的候选评审使用 `pmg-
 
 初稿返回完整的 `build.py`。独立 creator 的视觉修订和技术修复在响应的 `diff` 字段中返回单文件 unified diff。新建的 continuous attempt 使用 `workspace_edit`：每次 revise 从选中的成功 build 复制脚本，每次 repair 从实际失败的 build 复制脚本。Creator 通过 PMG 的 `edit_build(old_text, new_text)` 修改本次调用的副本，每次替换需要唯一匹配。最终 JSON 只含 `summary`、`changes` 和 `addressed`。Runner 验证回复并归档原始 `base.py`、自动生成的 `build.diff` 和最终 `build.py`。合法的无改动修订产生空补丁，记录 `unchanged_revision` 后直接进入交付，不重复构建或消耗下一轮模型调用；是否视觉通过仍取决于已有评审。重试重新复制基线。历史 unified diff attempt 续跑沿用原协议。Self-review 始终使用独立会话。
 
-Codex creator 默认可在视觉修订时自行查看中间节点。修订提示列出基础图的输出 ID、节点类型及各输入的直接上游。Creator 可以直接改图，也可以用 `preview_node(output_id)` 在 SBS 副本上渲染指定节点。预览不占修订轮次；同一 attempt 的同一 build 和输出共用一张预览。调用保存在该次模型调用的 `tools.jsonl`，其中的 `image` 路径相对于 attempt 目录。
+Codex creator 默认可在视觉修订时自行查看中间节点。修订提示只说明按需查询：先调用 `list_preview_nodes()` 获取基础图的输出 ID、节点类型及各输入的直接上游。Creator 可以直接改图，也可以用 `preview_node(output_id)` 在 SBS 副本上渲染指定节点。预览不占修订轮次；同一 attempt 的同一 build 和输出共用一张预览。调用保存在该次模型调用的 `tools.jsonl`，其中的 `image` 路径相对于 attempt 目录。
 
-Codex 的 workspace-edit revise 额外支持 `trial_render()`：读取当前已编辑的 build.py，执行参数/结构检查、编译和完整图渲染，向 Creator 返回图片、脚本哈希及剩余额度，允许同一调用继续编辑。默认每个视觉修订 round 最多 3 次，单任务 CLI 用 `--max-trial-renders 0-20` 配置（0 关闭）。它不受 `--no-node-preview` 控制；该开关仅关闭旧基础图节点预览。draft、repair、独立 diff 会话及其他后端暂不开放此工具。
+Codex 的 workspace-edit revise 额外支持 `trial_render()`：读取当前已编辑的 build.py，执行参数/结构检查、编译和完整图渲染，向 Creator 返回图片、脚本哈希、剩余额度，以及颜色/纹理指标（相对本次 base_build 的差值，3 位小数；不可计算时明确标记 unavailable），允许同一调用继续编辑。默认每个视觉修订 round 最多 3 次，单任务 CLI 用 `--max-trial-renders 0-20` 配置（0 关闭）。它不受 `--no-node-preview` 控制；该开关仅关闭旧基础图节点预览。draft、repair、独立 diff 会话及其他后端暂不开放此工具。
 
 试渲染使用独立的 `evidence/attempt-N/trials/round-K/` 预算和构建记录，不增加正式 build、round 或 judge 调用。失败及中断占额度，重试/恢复共享该 round 的持久额度；相同脚本复用结果不再次收费。试渲染耗时仍计入 Creator 的总时间预算。原始脚本、结果图和诊断持久归档；`call.json.trial_render.matching_trial` 仅在最终提交脚本与成功试渲染哈希一致时指向该 trial，提交后的正式构建和验收仍执行。旧 attempt 未配置该功能时续跑保持关闭，不自动增加预算。
 
@@ -116,3 +116,7 @@ $caseDir = 'output/versions/trial-01/codex/gpt-6.1-sol/0011'
 ```
 
 在具备 SAT、Designer 和 PySBS 的机器上，集成测试使用真实脚本执行、编译、渲染和交付复验，模型响应使用固定测试数据。它们覆盖 self/judged、中断恢复、修复、重复脚本，以及最后一轮与交付轮不同的情形。测试页面中的模拟模型标记用于区分这类样例与真实模型实验。
+
+冻结卡片修订支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
+
+Creator 首次 revise 使用 `revision-strategy.md`；确认同一 continuous 会话已成功执行 revise 后，后续增量调用使用 `revision-refresh.md`。允许在已有 summary/changes 字段记录 exact-script 的 trial observation，后续未渲染编辑仍为预期效果。trial 是按需上限，不要求用满；正式验收仍由 pipeline 完成。节点拓扑通过只读 `list_preview_nodes()` 按需返回，`preview_node(output_id)` 仅渲染基础图；`trial_render()` 渲染当前编辑图并返回 color_metrics，正的颜色误差 delta 表示退化，纹理 ratio 接近 1 不证明几何匹配。
