@@ -296,8 +296,8 @@ def counts(evaluations):
 def classify_uncertainty(criteria, reference_checks):
     """Return copies with model attribution unioned with conservative DAG evidence.
 
-    Traverse dependencies before dependents, including through observable intermediate
-    checks. Frozen checks and original model records are never modified.
+    Traverse dependencies before dependents; observable match/minor checks stop
+    propagation. Frozen checks and original model records are never modified.
     """
     by_id = {item['id']: dict(item) for item in criteria}
     checks_by_id = {check['check_id']: check for check in reference_checks}
@@ -321,15 +321,15 @@ def classify_uncertainty(criteria, reference_checks):
         item = by_id.get(name)
         if item and item['status'] == 'uncertain':
             targets = set(check.get('target_ids', []))
-            blocked = (item.get('uncertain_cause') == 'dependency_blocked' or upstream
+            model_blocked = item.get('uncertain_cause') == 'dependency_blocked'
+            blocked = (model_blocked or upstream
                        or bool(severe.intersection(item.get('related_check_ids') or []))
                        or any(targets and targets == set(anchor.get('target_ids', [])) for anchor in anchors))
             item['uncertain_cause'] = 'dependency_blocked' if blocked else 'evidence_insufficient'
             if blocked:
-                item['suggestion'] = 'Restore the missing host/pattern or erased detail, then re-evaluate this dependent property.'
+                if not model_blocked:
+                    item['suggestion'] = 'Restore the missing host/pattern or erased detail, then re-evaluate this dependent property.'
                 active.add(name)
-        if upstream:
-            active.add(name)
 
     for name in by_id:
         visit(name)
@@ -422,12 +422,52 @@ def best_round(rows):
     return {'round': best['round'], 'build': best['build'], 'decision': best['decision']}
 
 
+def _blocked_repair_roots(criteria, reference_checks):
+    """Find severe repair roots using the same blocking evidence as classification.
+
+    Match/minor nodes stop dependency traversal. Exact-target anchors remain an
+    independent fallback for missing links; related checks can also identify a root.
+    """
+    by_id = {item['id']: item for item in criteria}
+    checks = {check['check_id']: check for check in reference_checks}
+    severe = {name for name, item in by_id.items() if item['status'] == 'difference'
+              and assessment(item)['severity'] in ('major', 'unknown')}
+    blocked = {name for name, item in by_id.items() if item['status'] == 'uncertain'
+               and item.get('uncertain_cause') == 'dependency_blocked'}
+    anchors = [check for name, check in checks.items() if name in severe
+               and assessment(by_id[name])['severity'] == 'major'
+               and (check.get('entry') == 'S1' or check.get('rule_id', '').startswith('S1.')
+                    or check.get('rule_id') == 'C2.a')]
+    result = {}
+    for name in blocked:
+        roots, visited, pending = set(), set(), [name]
+        while pending:
+            current = pending.pop()
+            if current in visited:
+                continue
+            visited.add(current)
+            if current in severe:
+                roots.add(current)
+                continue
+            if current not in blocked:
+                continue
+            check = checks.get(current, {})
+            pending.extend(check.get('depends_on', []))
+            roots.update(severe.intersection(by_id[current].get('related_check_ids') or []))
+            targets = set(check.get('target_ids', []))
+            roots.update(anchor['check_id'] for anchor in anchors
+                         if targets and targets == set(anchor.get('target_ids', [])))
+        result[name] = roots
+    return result
+
+
 def improvements(number, order, criteria, reference_checks=()):
     """The improvements to address next, from the `difference` checks of `criteria` (feedback criteria items).
 
     Differences linked through related_check_ids form one group. Prioritize major, unknown, then minor groups;
     use card order within a priority, with at most MAX_IMPROVEMENTS. Blocked checks request
-    host restoration; only external evidence uncertainty is excluded from edit requests."""
+    host restoration, folded into a severe repair root where available; only external
+    evidence uncertainty is excluded from edit requests."""
     differences = {item['id']: item for item in criteria if item['status'] == 'difference'
                    or item.get('uncertain_cause') == 'dependency_blocked'}
     rank = {name: index for index, name in enumerate(order)}
@@ -440,11 +480,18 @@ def improvements(number, order, criteria, reference_checks=()):
             name = parent[name]
         return name
 
+    repair_roots = _blocked_repair_roots(criteria, reference_checks)
     for name in ids:
         for other in differences[name].get('related_check_ids') or []:
-            if other in parent:
+            if other in parent and not repair_roots.get(name) and not repair_roots.get(other):
                 first, second = sorted((find(name), find(other)), key=lambda item: rank.get(item, len(rank)))
                 parent[second] = first
+    for name in ids:
+        roots = repair_roots.get(name, set())
+        if roots:
+            # Assign once in card order, without merging independent severe repairs.
+            root = min(roots, key=lambda item: (rank.get(item, len(rank)), item))
+            parent[name] = find(root)
     groups = {}
     for name in ids:
         groups.setdefault(find(name), []).append(name)
@@ -463,12 +510,21 @@ def improvements(number, order, criteria, reference_checks=()):
 
     result = []
     for members in groups.values():
-        severity = min((assessment(differences[name])['severity'] or 'unknown' for name in members),
+        actionable = [name for name in members if not repair_roots.get(name)]
+        severity = min((assessment(differences[name])['severity'] or 'unknown' for name in actionable or members),
                        key=lambda value: {'major': 0, 'unknown': 1, 'minor': 2}[value])
         target = (f'{members[0]} ({severity}): see observation' if len(members) == 1 else
                   f'Cluster {", ".join(members)} ({severity}): see linked observations')
-        blockers = sorted(set().union(*(upstream(name) for name in members)), key=lambda name: rank.get(name, len(rank)))
-        if any(differences[name].get('uncertain_cause') == 'dependency_blocked' for name in members):
+        blockers = sorted(set().union(*(upstream(name) for name in actionable)), key=lambda name: rank.get(name, len(rank)))
+        folded = sum(bool(repair_roots.get(name)) for name in members)
+        if folded:
+            target += f' [unblocks {folded} blocked check(s)]'
+            other_roots = sorted(set().union(*(repair_roots.get(name, set()) for name in members))
+                                 - set(members), key=lambda name: (rank.get(name, len(rank)), name))
+            if other_roots:
+                target += f' [also requires repairs: {", ".join(other_roots)}]'
+        if any(differences[name].get('uncertain_cause') == 'dependency_blocked'
+               and not repair_roots.get(name) for name in members):
             target += ' [dependency blocked: restore the missing host/pattern, then re-evaluate; no additional image evidence requested]'
         if blockers:
             target += f' [upstream major active: {", ".join(blockers)}; repair upstream structure first, then re-evaluate dependent scale/detail advice]'
@@ -480,7 +536,9 @@ def improvements(number, order, criteria, reference_checks=()):
 
 
 def dynamic_errors(data, match_mode):
-    """Validate both the round-local selection and its complete evaluation in one response."""
+    """Validate a new dynamic response, requiring explicit uncertainty attribution.
+
+    Historical feedback loading does not pass through this live-response validator."""
     errors = []
     if data.get('protocol_version') != DYNAMIC_PROTOCOL or data.get('phase') != 'evaluate_dynamic':
         errors.append('dynamic protocol_version or phase mismatch')
@@ -489,5 +547,5 @@ def dynamic_errors(data, match_mode):
     errors += card_errors({**data, 'protocol_version': PROTOCOL, 'phase': 'reference_only'}, rules())
     if isinstance(data.get('reference_card'), dict) and isinstance(data['reference_card'].get('checks'), list):
         errors += evaluation_errors({**data, 'protocol_version': EVALUATION_PROTOCOL, 'phase': 'evaluate_frozen'},
-                                    data['reference_card'], require_uncertain_cause=False)
+                                    data['reference_card'], require_uncertain_cause=True)
     return errors
