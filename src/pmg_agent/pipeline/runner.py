@@ -362,6 +362,13 @@ class Attempt:
             if fallback:
                 ranked.extend(r for r in reversed(rows) if r["review"]["status"] != "ok")
             return ranked if fallback else ranked[:1]
+        # Relative improvement is not independent evidence of acceptance.
+        # Keep explicitly accepted candidates ahead of unaccepted historical peaks.
+        if any(r["stop_reason"] in records.ACCEPTING for r in rows):
+            ranked = _rank_self_candidates(rows)
+            accepted = [r for r in ranked if r["stop_reason"] in records.ACCEPTING]
+            return (accepted + [r for r in ranked if r["stop_reason"] not in records.ACCEPTING]
+                    if fallback else accepted[:1])
         if fallback:
             return _rank_self_candidates(rows)
         if rows and (rows[-1]["stop_reason"] not in records.ACCEPTING

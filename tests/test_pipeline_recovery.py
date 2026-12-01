@@ -80,7 +80,24 @@ class RecoveryTests(unittest.TestCase):
         task.s = {'rounds': [first, last]}
         self.assertEqual(task.delivery_candidates(), [first])
         last['stop_reason'] = 'only_minor_differences'
-        self.assertEqual(task.delivery_candidates(), [first])
+        last['review']['observations'] = [{'severity': 'minor'}] * 2
+        self.assertEqual(task.delivery_candidates(), [last])
+        with TemporaryDirectory() as folder:
+            task.case = Path(folder)
+            task.toolchain = None
+            task.directory = task.case / 'evidence/attempt-1'
+            task.snap['max_rounds'] = 1
+            write(task.directory / 'builds/002/build.json', {'graph': 'example'})
+            manifest = {'images': {}, 'pmg': {}, 'validation': {}}
+            with patch.object(runner, 'publish_delivery', return_value={'status': 'passed'}), \
+                    patch.object(runner, 'delivery_diagnostics', return_value={'errors': []}):
+                task.deliver(manifest)
+            self.assertEqual(manifest['delivered_build'], '002')
+            self.assertEqual(manifest['validation']['visual']['status'], 'passed')
+            self.assertEqual(manifest['status'], 'completed')
+        task.s['fallback'] = {'reason': 'repair_budget_exhausted'}
+        self.assertEqual(task.delivery_candidates(), [last, first])
+        del task.s['fallback']
         last['review']['versus_previous']['overall'] = 'better'
         self.assertEqual(task.delivery_candidates(), [last])
         task.s['rounds'] = []
@@ -208,12 +225,12 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(manifest["validation"]["visual"]["status"], "failed")
             self.assertEqual(read(directory / "rounds.json")["delivered_build"], second)
 
-    def test_judged_ranking_prioritizes_unknown_differences_before_uncertainty(self):
+    def test_judged_ranking_includes_evidence_gaps_and_preserves_later_tie_break(self):
         def row(number, difference, uncertain):
             return {"round": number, "build": str(number), "decision": "differences_observed",
                     "difference": difference, "uncertain": uncertain}
         candidates = [row(0, 4, 1), row(1, 2, 16), row(2, 3, 2), row(3, 3, 2)]
-        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 1)
+        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 0)
         self.assertEqual(runner.open_rubric.best_round(candidates[2:])["round"], 3)
 
     def test_cooker_location_is_attached_to_repair_request(self):

@@ -316,6 +316,6 @@ def run_compare(args, root=ROOT, say=print):
             f'status counts {json.dumps(part["counts"])} judge cost ${part["cost"]}'
             + (f' ({part["cost_missing"]} without cost)' if part['cost_missing'] else ''))
     result = summary['b_vs_a']
-    say(f'b vs a (fewest differences, then fewest uncertain): wins {result["wins"]} ties {result["ties"]} '
+    say(f'b vs a (severity-aware ranking): wins {result["wins"]} ties {result["ties"]} '
         f'losses {result["losses"]}')
     return 0

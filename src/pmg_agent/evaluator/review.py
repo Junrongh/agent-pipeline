@@ -59,7 +59,7 @@ def _versus(row, statuses, severities, previous):
             improved.append(name)
         elif prev_status == 'match' and status == 'difference':
             (minor_shifts if cur_sev == 'minor' else regressions).append(name)
-        elif prev_status == 'match' and status == 'uncertain':
+        elif prev_status in ('match', 'difference') and status == 'uncertain':
             regressions.append(name)
         elif prev_status == 'difference' and status == 'difference' and prev_sev == 'minor' and cur_sev == 'major':
             regressions.append(name)
@@ -94,7 +94,7 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
     by_criterion = {}
     for item in observations:
         by_criterion.setdefault(item['criterion'], []).append(item['id'])
-    suggestions = [] if reason == 'only_minor_differences' else [{'id': item['id'], 'criterion_ids': item['criterion_ids'],
+    suggestions = [] if decision == 'stop' else [{'id': item['id'], 'criterion_ids': item['criterion_ids'],
                     'targets': [target for name in item['criterion_ids'] for target in by_criterion.get(name, [])],
                     'target': item['target'], 'severity': item.get('severity', 'unknown')}
                    for item in feedback['improvements']]

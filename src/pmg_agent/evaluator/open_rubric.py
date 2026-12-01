@@ -340,10 +340,18 @@ def ranking_row(feedback):
 
 
 def round_key(row):
-    """Prefer removing major/unknown differences, then uncertain and minor differences."""
+    """Conservative delivery rank: missing evidence cannot stand in for a fixed defect.
+
+    Major, unknown-impact and uncertain checks are unresolved acceptance blockers.
+    Counting them together is a selection policy, not an inferred severity: uncertain
+    assessments remain ungraded and still request evidence rather than edits. At an
+    equal blocker count prefer stronger evidence, then fewer major/minor differences.
+    Thus losing observability of a major check cannot improve a candidate's rank.
+    Compare only candidates evaluated against the same frozen checks.
+    """
     severity = severity_counts(row)
-    return (-(severity['major'] + severity['unknown']), -severity['major'],
-            -(row['uncertain'] + severity['minor']), -row['uncertain'])
+    return (-(severity['major'] + severity['unknown'] + row['uncertain']),
+            -row['uncertain'], -severity['major'], -severity['minor'])
 
 
 def best_round(rows):

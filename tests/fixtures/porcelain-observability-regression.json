@@ -1,0 +1,1374 @@
+{
+  "source_attempt": "output/versions/porcelain-20261202-with/codex/gpt-6.1-sol/kjl-japanese_porcelain/evidence/attempt-1",
+  "reference_sha256": "2494dea3e97b0033466274cc6e18ed727e7dc2046b0e47339f1d64e2e11ad11e",
+  "frozen_sha256": "2eae3d8f2ab48a088b3c89f294950e27f3753f78de4399b4edc4e6bbbe1c864e",
+  "original_delivered_build": "004",
+  "card": {
+    "package": {
+      "reference_card": {
+        "checks": [
+          {
+            "check_id": "R01",
+            "layer": "structure",
+            "depends_on": []
+          },
+          {
+            "check_id": "R02",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R03",
+            "layer": "structure",
+            "depends_on": [
+              "R02"
+            ]
+          },
+          {
+            "check_id": "R04",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R05",
+            "layer": "structure",
+            "depends_on": [
+              "R02"
+            ]
+          },
+          {
+            "check_id": "R06",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R07",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R08",
+            "layer": "structure",
+            "depends_on": [
+              "R02"
+            ]
+          },
+          {
+            "check_id": "R09",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R10",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R11",
+            "layer": "structure",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R12",
+            "layer": "structure",
+            "depends_on": [
+              "R02",
+              "R11"
+            ]
+          },
+          {
+            "check_id": "R13",
+            "layer": "color",
+            "depends_on": []
+          },
+          {
+            "check_id": "R14",
+            "layer": "color",
+            "depends_on": []
+          },
+          {
+            "check_id": "R15",
+            "layer": "color",
+            "depends_on": []
+          },
+          {
+            "check_id": "R16",
+            "layer": "color",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R17",
+            "layer": "color",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R18",
+            "layer": "color",
+            "depends_on": [
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R19",
+            "layer": "color",
+            "depends_on": []
+          },
+          {
+            "check_id": "R20",
+            "layer": "detail",
+            "depends_on": []
+          },
+          {
+            "check_id": "R21",
+            "layer": "detail",
+            "depends_on": [
+              "R20",
+              "R01"
+            ]
+          },
+          {
+            "check_id": "R22",
+            "layer": "detail",
+            "depends_on": [
+              "R20"
+            ]
+          },
+          {
+            "check_id": "R23",
+            "layer": "detail",
+            "depends_on": [
+              "R20"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rounds": [
+    {
+      "source_feedback_sha256": "5e6ef61fe3de2c411c2063b39bb8b88d877f38cddac1f3846cf763265cd86087",
+      "feedback": {
+        "round": 0,
+        "build": "002",
+        "decision": "differences_observed",
+        "counts": {
+          "match": 11,
+          "difference": 8,
+          "uncertain": 4
+        },
+        "criteria": [
+          {
+            "id": "R01",
+            "rule_id": "S1.a",
+            "name": "Composition of the organizing pattern",
+            "status": "difference",
+            "candidate_observation": "The organizing units are concentric squares separated by an orthogonal grid.",
+            "difference": "The reference requires fans composed of nested curved arches over continuous pale ground.",
+            "suggestion": "Replace the square grid with a repeating field of nested rounded fan arches.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The organizing motif and its spatial relationships have changed.",
+            "related_check_ids": [
+              "R02",
+              "R04",
+              "R11",
+              "R12"
+            ]
+          },
+          {
+            "id": "R02",
+            "rule_id": "S1.b",
+            "name": "Fan morphology",
+            "status": "difference",
+            "candidate_observation": "Each motif contains closed squares with straight lower edges and angular corners.",
+            "difference": "The reference has rounded crowns and open lower extents interrupted by adjacent fans.",
+            "suggestion": "Give each motif a broad rounded crown and interrupt its lower arches with neighboring fans.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "Closed angular forms replace the required fan silhouette.",
+            "related_check_ids": [
+              "R01",
+              "R12"
+            ]
+          },
+          {
+            "id": "R03",
+            "rule_id": "S1.c",
+            "name": "Internal proportions of the fans",
+            "status": "difference",
+            "candidate_observation": "The nested contours have approximately equal width and height, forming square enclosures.",
+            "difference": "The reference interiors consist of broad, shallow arches with thin strokes and wider pale intervals.",
+            "suggestion": "Use broad semicircular arch interiors while retaining narrow dark strokes separated by wider pale intervals.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The internal proportions and contour geometry materially change the motif.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R04",
+            "rule_id": "S1.d",
+            "name": "Curved stroke boundaries",
+            "status": "difference",
+            "candidate_observation": "Distinct strokes follow straight paths joined by right-angle corners, with highly regular edges.",
+            "difference": "The reference requires smoothly curved paths with modest softness and subtle edge irregularity.",
+            "suggestion": "Replace angular paths with smooth rounded contours and introduce restrained edge irregularity.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The stroke paths determine the primary form, which is visibly angular instead of rounded.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R05",
+            "rule_id": "S1.e",
+            "name": "Consistency of motif shape",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R06",
+            "rule_id": "S2.a",
+            "name": "Motif scale relative to the frame",
+            "status": "difference",
+            "candidate_observation": "Large square cells produce only a few repetitions across the frame and down its height.",
+            "difference": "The reference fan spans are smaller relative to the frame, with many closely overlapping vertical repetitions.",
+            "suggestion": "Reduce motif size to approximately the reference fan span and restore the dense overlapping row rhythm.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The larger units and reduced repeat density visibly change the field's organization.",
+            "related_check_ids": [
+              "R01",
+              "R11"
+            ]
+          },
+          {
+            "id": "R07",
+            "rule_id": "S2.b",
+            "name": "Size composition of the motif population",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R08",
+            "rule_id": "S2.c",
+            "name": "Orientation of the fans",
+            "status": "uncertain",
+            "candidate_observation": "Closed concentric squares have no identifiable crown or downward opening.",
+            "difference": "The required upright fan orientation cannot be independently assessed on these directionally ambiguous motifs.",
+            "suggestion": "Provide a render with recognizable fan crowns and openings so their orientation can be compared.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The directional features needed to judge this property are unobservable.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R09",
+            "rule_id": "S2.d",
+            "name": "Pattern occupancy",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R10",
+            "rule_id": "S2.e",
+            "name": "Repeat spacing and internal arch spacing",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R11",
+            "rule_id": "S3.a",
+            "name": "Staggered row arrangement",
+            "status": "difference",
+            "candidate_observation": "Successive square rows align vertically, producing straight columns and continuous grid divisions.",
+            "difference": "The reference requires alternating horizontal row offsets that interlock adjacent fans.",
+            "suggestion": "Offset alternating fan rows so each crown falls between crowns in the neighboring row.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "Aligned cells replace the required staggered interlocking arrangement.",
+            "related_check_ids": [
+              "R01",
+              "R12"
+            ]
+          },
+          {
+            "id": "R12",
+            "rule_id": "S3.d",
+            "name": "Contour continuity at motif intersections",
+            "status": "difference",
+            "candidate_observation": "Nested square contours remain complete within separate cells; neighboring rows do not interrupt them.",
+            "difference": "The reference arches terminate against neighboring fan contours in repeated overlap-like junctions.",
+            "suggestion": "Let neighboring fan crowns interrupt the lower contours of each arch set with consistent overlap ordering.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The contour interruptions essential to the interlocking pattern are absent.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R11"
+            ]
+          },
+          {
+            "id": "R13",
+            "rule_id": "C1.a",
+            "name": "Overall lightness",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R14",
+            "rule_id": "C1.b",
+            "name": "Overall color family",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R15",
+            "rule_id": "C1.c",
+            "name": "Overall saturation",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R16",
+            "rule_id": "C2.a",
+            "name": "Assignment of colors to strokes and ground",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R17",
+            "rule_id": "C2.c",
+            "name": "Separation between stroke and ground colors",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R18",
+            "rule_id": "C3.a",
+            "name": "Color consistency among motifs",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R19",
+            "rule_id": "C3.c",
+            "name": "Large-scale color distribution",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R20",
+            "rule_id": "T1.a",
+            "name": "Fine surface detail",
+            "status": "difference",
+            "candidate_observation": "Stroke interiors and pale spaces appear flat at the supplied scale, without the reference's visible fine irregular mottling.",
+            "difference": "The reference requires faint fine surface variation across the pattern.",
+            "suggestion": "Add faint fine mottling to both pale ground and dark strokes while keeping the primary contours dominant.",
+            "evidence": "sufficient",
+            "severity": "minor",
+            "severity_reason": "The missing surface variation changes the finish but has a subordinate visual role.",
+            "related_check_ids": [
+              "R21",
+              "R22",
+              "R23"
+            ]
+          },
+          {
+            "id": "R21",
+            "rule_id": "T1.c",
+            "name": "Fine-detail scale relative to the pattern",
+            "status": "uncertain",
+            "candidate_observation": "No fine irregular mottling is discernible whose size can be compared with nearby strokes.",
+            "difference": "The relative scale of candidate mottling cannot be established.",
+            "suggestion": "Provide an image showing discernible fine mottling alongside the primary strokes at the intended viewing scale.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The detail needed to assess its relative scale is unobservable.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R22",
+            "rule_id": "T2.a",
+            "name": "Contrast of the fine mottling",
+            "status": "uncertain",
+            "candidate_observation": "The candidate does not show distinguishable fine mottling against its local base colors.",
+            "difference": "The local contrast of that detail cannot be independently compared.",
+            "suggestion": "Provide an image where the fine surface variation is visible against adjacent stroke and ground colors.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Absent discernible mottling, its contrast and visual impact cannot be judged.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R23",
+            "rule_id": "T3.a",
+            "name": "Surface regions carrying the fine mottling",
+            "status": "uncertain",
+            "candidate_observation": "Fine mottling cannot be distinguished in either the dark strokes or the pale ground.",
+            "difference": "Its distribution across both color roles cannot be assessed independently of its missing visible presence.",
+            "suggestion": "Provide an image showing fine surface variation clearly enough to inspect its presence on both strokes and ground.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The detail's spatial support is unobservable, preventing assessment of this property's impact.",
+            "related_check_ids": [
+              "R20"
+            ]
+          }
+        ],
+        "improvements": [
+          {
+            "id": "r0-e1",
+            "criterion_ids": [
+              "R01",
+              "R02",
+              "R03",
+              "R04",
+              "R06",
+              "R11",
+              "R12"
+            ],
+            "target": "Cluster R01, R02, R03, R04, R06, R11, R12 (major): see linked observations",
+            "severity": "major"
+          },
+          {
+            "id": "r0-e2",
+            "criterion_ids": [
+              "R20"
+            ],
+            "target": "R20 (minor): see observation",
+            "severity": "minor"
+          }
+        ]
+      },
+      "original_ranking_row": {
+        "round": 0,
+        "build": "002",
+        "decision": "differences_observed",
+        "match": 11,
+        "difference": 8,
+        "uncertain": 4,
+        "difference_severity": {
+          "major": 7,
+          "minor": 1,
+          "unknown": 0
+        }
+      },
+      "original_versus_previous": null
+    },
+    {
+      "source_feedback_sha256": "c095b3b121d07825c2f7fd14b32a1ba27cf4f18461de502cce3f564720c15b30",
+      "feedback": {
+        "round": 1,
+        "build": "003",
+        "decision": "differences_observed",
+        "counts": {
+          "match": 10,
+          "difference": 9,
+          "uncertain": 4
+        },
+        "criteria": [
+          {
+            "id": "R01",
+            "rule_id": "S1.a",
+            "name": "Composition of the organizing pattern",
+            "status": "difference",
+            "candidate_observation": "Complete concentric circles dominate the field, while smaller nested fans occupy intervening spaces.",
+            "difference": "The reference is organized throughout by interlocking fans of interrupted arches. The candidate changes that primary composition to circles with interstitial fans.",
+            "suggestion": "Make upright nested fans the organizing units throughout the field, interrupting their lower curves with the next row.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The dominant units and their organizational relationships change.",
+            "related_check_ids": [
+              "R02",
+              "R03",
+              "R06",
+              "R07",
+              "R11",
+              "R12"
+            ]
+          },
+          {
+            "id": "R02",
+            "rule_id": "S1.b",
+            "name": "Fan morphology",
+            "status": "difference",
+            "candidate_observation": "The dominant nested curves close into full circles with visible lower halves.",
+            "difference": "The reference fans have rounded crowns and lower extents interrupted by neighboring fans; the candidate's dominant forms remain closed.",
+            "suggestion": "Interrupt the lower portions of each arch set with neighboring fans so complete circular outlines disappear.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "Closed circular forms replace the required open fan morphology.",
+            "related_check_ids": [
+              "R01",
+              "R03",
+              "R12"
+            ]
+          },
+          {
+            "id": "R03",
+            "rule_id": "S1.c",
+            "name": "Internal proportions of the fans",
+            "status": "difference",
+            "candidate_observation": "Dominant motifs extend into full circular sets, although their thin lines alternate with wider pale intervals.",
+            "difference": "The line-to-space relationship is retained, but the visible motif proportions are circular rather than broad, approximately semicircular arches.",
+            "suggestion": "Keep the thin strokes and wider pale intervals while reducing the visible lower extent to produce broad fan proportions.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The changed internal extent substantially alters the primary motif shape.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R12"
+            ]
+          },
+          {
+            "id": "R04",
+            "rule_id": "S1.d",
+            "name": "Curved stroke boundaries",
+            "status": "difference",
+            "candidate_observation": "Curved strokes have very uniform, clean boundaries with little visible irregularity or softness.",
+            "difference": "The reference has mildly softened boundaries and subtle contour irregularity.",
+            "suggestion": "Introduce modest contour softness and slight edge irregularity while retaining distinct neighboring strokes.",
+            "evidence": "sufficient",
+            "severity": "minor",
+            "severity_reason": "The deviation affects contour finish while preserving smooth curvature and stroke separation.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R05",
+            "rule_id": "S1.e",
+            "name": "Consistency of motif shape",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R06",
+            "rule_id": "S2.a",
+            "name": "Motif scale relative to the frame",
+            "status": "difference",
+            "candidate_observation": "Large circular motifs have spans comparable to the reference fans, but their full visible height produces substantially fewer dominant vertical repetitions.",
+            "difference": "The reference combines approximately one-fifth-width fans with closely overlapping, densely repeated rows. The candidate does not retain that vertical repeat density.",
+            "suggestion": "Retain the approximate outer span while overlapping successive fan rows much more closely to restore the reference's vertical density.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The changed vertical repetition visibly alters the overall organization.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R11",
+              "R12"
+            ]
+          },
+          {
+            "id": "R07",
+            "rule_id": "S2.b",
+            "name": "Size composition of the motif population",
+            "status": "difference",
+            "candidate_observation": "Large concentric circles alternate spatially with visibly smaller fan-shaped sets in their gaps.",
+            "difference": "The reference presents one nearly uniform class of visible fans rather than prominent large units with smaller interstitial units.",
+            "suggestion": "Use a single nearly uniform fan size throughout the interlocking rows.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The large-and-small unit hierarchy changes the motif population's organization.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R11"
+            ]
+          },
+          {
+            "id": "R08",
+            "rule_id": "S2.c",
+            "name": "Orientation of the fans",
+            "status": "uncertain",
+            "candidate_observation": "Small interstitial fans point upward, but the dominant closed circles have no identifiable downward opening.",
+            "difference": "A common upright fan orientation cannot be established for the dominant circular units.",
+            "suggestion": "Provide a candidate view with identifiable open fan forms throughout the field so their crown and opening directions can be assessed.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The dominant units lack the directional features needed to assess fan orientation independently.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R09",
+            "rule_id": "S2.d",
+            "name": "Pattern occupancy",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R10",
+            "rule_id": "S2.e",
+            "name": "Repeat spacing and internal arch spacing",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R11",
+            "rule_id": "S3.a",
+            "name": "Staggered row arrangement",
+            "status": "difference",
+            "candidate_observation": "Dominant circles align in horizontal and vertical columns; smaller fans appear between these aligned units.",
+            "difference": "The reference's similarly sized fans form alternating offset rows that interlock throughout the field.",
+            "suggestion": "Arrange similarly sized fans in successive horizontal rows offset by half the horizontal repeat.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The dominant row relationships change from staggered interlocking fans to an aligned circular grid.",
+            "related_check_ids": [
+              "R01",
+              "R06",
+              "R07",
+              "R12"
+            ]
+          },
+          {
+            "id": "R12",
+            "rule_id": "S3.d",
+            "name": "Contour continuity at motif intersections",
+            "status": "difference",
+            "candidate_observation": "The large circular sets retain complete contours, while smaller surrounding arches terminate against them.",
+            "difference": "The reference repeatedly interrupts fan arches with neighboring rows; the candidate preserves closed dominant units instead.",
+            "suggestion": "Make neighboring fan rows consistently cover the lower arches of the preceding row, creating repeated interrupted junctions.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The contour ordering sustains isolated circles instead of the required interlocking fan structure.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R11"
+            ]
+          },
+          {
+            "id": "R13",
+            "rule_id": "C1.a",
+            "name": "Overall lightness",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R14",
+            "rule_id": "C1.b",
+            "name": "Overall color family",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R15",
+            "rule_id": "C1.c",
+            "name": "Overall saturation",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R16",
+            "rule_id": "C2.a",
+            "name": "Assignment of colors to strokes and ground",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R17",
+            "rule_id": "C2.c",
+            "name": "Separation between stroke and ground colors",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R18",
+            "rule_id": "C3.a",
+            "name": "Color consistency among motifs",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R19",
+            "rule_id": "C3.c",
+            "name": "Large-scale color distribution",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R20",
+            "rule_id": "T1.a",
+            "name": "Fine surface detail",
+            "status": "difference",
+            "candidate_observation": "The pale spaces and blue strokes appear uniformly filled, without the faint surface mottling visible in the reference.",
+            "difference": "The candidate lacks the reference's visible fine surface variation at the supplied display scale.",
+            "suggestion": "Add faint fine mottling across both pale ground and blue strokes, keeping it subordinate to the curved pattern.",
+            "evidence": "sufficient",
+            "severity": "minor",
+            "severity_reason": "The missing variation changes the surface finish while leaving the primary pattern and color roles legible.",
+            "related_check_ids": [
+              "R04",
+              "R21",
+              "R22",
+              "R23"
+            ]
+          },
+          {
+            "id": "R21",
+            "rule_id": "T1.c",
+            "name": "Fine-detail scale relative to the pattern",
+            "status": "uncertain",
+            "candidate_observation": "No individual mottling features are discernible against the candidate's flat-looking fills.",
+            "difference": "The scale of mottling relative to nearby strokes and intervals cannot be assessed without observable mottling.",
+            "suggestion": "Provide a closer image of candidate stroke and ground regions that resolves any fine surface variation.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "There are no resolved mottling features whose relative size can be judged.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R22",
+            "rule_id": "T2.a",
+            "name": "Contrast of the fine mottling",
+            "status": "uncertain",
+            "candidate_observation": "Fine mottling is not distinguishable from the candidate's nearby base colors.",
+            "difference": "The local contrast of an independently visible mottling layer cannot be compared.",
+            "suggestion": "Provide a closer candidate image that resolves surface variation and its adjacent base colors.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Unresolved detail prevents a reliable judgment of its local contrast and impact.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R23",
+            "rule_id": "T3.a",
+            "name": "Surface regions carrying the fine mottling",
+            "status": "uncertain",
+            "candidate_observation": "Neither the pale ground nor the blue strokes show discernible mottling at this scale.",
+            "difference": "The spatial support of fine variation across both color roles cannot be established.",
+            "suggestion": "Provide closer candidate views resolving fine detail in both blue strokes and pale spaces.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The detail is unresolved, so its distribution across the two surface regions cannot be judged.",
+            "related_check_ids": [
+              "R20"
+            ]
+          }
+        ],
+        "improvements": [
+          {
+            "id": "r1-e1",
+            "criterion_ids": [
+              "R01",
+              "R02",
+              "R03",
+              "R06",
+              "R07",
+              "R11",
+              "R12"
+            ],
+            "target": "Cluster R01, R02, R03, R06, R07, R11, R12 (major): see linked observations",
+            "severity": "major"
+          },
+          {
+            "id": "r1-e2",
+            "criterion_ids": [
+              "R04",
+              "R20"
+            ],
+            "target": "Cluster R04, R20 (minor): see linked observations",
+            "severity": "minor"
+          }
+        ]
+      },
+      "original_ranking_row": {
+        "round": 1,
+        "build": "003",
+        "decision": "differences_observed",
+        "match": 10,
+        "difference": 9,
+        "uncertain": 4,
+        "difference_severity": {
+          "major": 7,
+          "minor": 2,
+          "unknown": 0
+        }
+      },
+      "original_versus_previous": {
+        "against_round": 0,
+        "overall": "worse",
+        "improved": [
+          "R04"
+        ],
+        "regressions": [
+          "R07"
+        ],
+        "minor_shifts": []
+      }
+    },
+    {
+      "source_feedback_sha256": "5d683ef1c4bce83041c4ae32b72d6488242b2641e48150749971dd0866a24098",
+      "feedback": {
+        "round": 2,
+        "build": "004",
+        "decision": "differences_observed",
+        "counts": {
+          "match": 4,
+          "difference": 3,
+          "uncertain": 16
+        },
+        "criteria": [
+          {
+            "id": "R01",
+            "rule_id": "S1.a",
+            "name": "Composition of the organizing pattern",
+            "status": "difference",
+            "candidate_observation": "The candidate shows irregular granular marks without recognizable fans or nested arches.",
+            "difference": "The reference's organizing fan-and-nested-arch composition is missing.",
+            "suggestion": "Restore a dense repeating field of upright fans formed from nested curved strokes over continuous pale ground.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The primary forms and their organizational relationships are absent.",
+            "related_check_ids": []
+          },
+          {
+            "id": "R02",
+            "rule_id": "S1.b",
+            "name": "Fan morphology",
+            "status": "uncertain",
+            "candidate_observation": "No recognizable fan crowns or nested arch sets are visible.",
+            "difference": "Fan morphology and interrupted lower extents cannot be assessed without observable fans.",
+            "suggestion": "Provide a candidate image with visible fan motifs so their crowns, nested arches, and lower extents can be inspected.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The required host forms are unobservable, so their morphological impact cannot be judged independently.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R03",
+            "rule_id": "S1.c",
+            "name": "Internal proportions of the fans",
+            "status": "uncertain",
+            "candidate_observation": "The central region contains fine irregular marks without identifiable arch interiors.",
+            "difference": "Arch proportions and stroke-to-interval relationships cannot be compared.",
+            "suggestion": "Provide visible nested fans with distinguishable strokes and pale intervals.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "No observable fan interiors support a proportional comparison.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R04",
+            "rule_id": "S1.d",
+            "name": "Curved stroke boundaries",
+            "status": "uncertain",
+            "candidate_observation": "Small irregular marks are visible, but none form identifiable nested arch boundaries.",
+            "difference": "The curvature, softness, and irregularity of arch stroke boundaries cannot be assessed.",
+            "suggestion": "Provide a candidate showing continuous arch strokes with visible boundaries against the pale ground.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The target stroke boundaries are unobservable.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R05",
+            "rule_id": "S1.e",
+            "name": "Consistency of motif shape",
+            "status": "uncertain",
+            "candidate_observation": "No population of recognizable fans is visible.",
+            "difference": "Consistency of fan crowns and internal proportions cannot be compared.",
+            "suggestion": "Provide an image showing multiple recognizable fans across the field.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "There are no observable fan instances whose morphology can be compared.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R06",
+            "rule_id": "S2.a",
+            "name": "Motif scale relative to the frame",
+            "status": "uncertain",
+            "candidate_observation": "The image contains small irregular marks without measurable visual fan spans.",
+            "difference": "Fan size relative to the frame and fan repeat density cannot be assessed.",
+            "suggestion": "Provide a full-frame candidate with recognizable repeated fans so their relative size and density can be inspected.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The missing fan forms prevent a reliable scale comparison.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R07",
+            "rule_id": "S2.b",
+            "name": "Size composition of the motif population",
+            "status": "uncertain",
+            "candidate_observation": "No identifiable fan population is present.",
+            "difference": "Uniformity of fan size cannot be determined from the irregular marks.",
+            "suggestion": "Provide a candidate with multiple visible fan instances for size comparison.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Fan size classes are unobservable.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R08",
+            "rule_id": "S2.c",
+            "name": "Orientation of the fans",
+            "status": "uncertain",
+            "candidate_observation": "The irregular marks do not reveal identifiable fan crowns or openings.",
+            "difference": "The common upright orientation of fans cannot be evaluated.",
+            "suggestion": "Provide visible fan crowns and openings throughout the candidate.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Orientation cannot be assigned to absent fan forms.",
+            "related_check_ids": [
+              "R01",
+              "R02"
+            ]
+          },
+          {
+            "id": "R09",
+            "rule_id": "S2.d",
+            "name": "Pattern occupancy",
+            "status": "uncertain",
+            "candidate_observation": "Granular marks cover the image edge to edge, but no fan field is identifiable.",
+            "difference": "All-over granular coverage does not establish the required occupancy of the fan pattern.",
+            "suggestion": "Provide a candidate with an observable fan field extending to the image borders.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Coverage of the specified fan field cannot be judged from unrelated granular marks.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R10",
+            "rule_id": "S2.e",
+            "name": "Repeat spacing and internal arch spacing",
+            "status": "uncertain",
+            "candidate_observation": "Neither repeated fan centers nor nested arch intervals are identifiable.",
+            "difference": "Regular motif spacing and internal arch rhythm cannot be assessed.",
+            "suggestion": "Provide visible neighboring fans and distinguishable nested intervals.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The required spacing landmarks are unobservable.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R11",
+            "rule_id": "S3.a",
+            "name": "Staggered row arrangement",
+            "status": "uncertain",
+            "candidate_observation": "No identifiable fan rows are visible in the granular field.",
+            "difference": "Alternating row offsets and interlocking fan arrangement cannot be compared.",
+            "suggestion": "Provide a candidate showing several neighboring rows of recognizable fans.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Row relationships cannot be assessed without observable fan rows.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R12",
+            "rule_id": "S3.d",
+            "name": "Contour continuity at motif intersections",
+            "status": "uncertain",
+            "candidate_observation": "No recognizable intersections between neighboring fan rows are visible.",
+            "difference": "Arch termination and ordering at fan junctions cannot be evaluated.",
+            "suggestion": "Provide visible junctions where nested arches meet neighboring fan contours.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The necessary contours and junctions are unobservable.",
+            "related_check_ids": [
+              "R01",
+              "R02",
+              "R11"
+            ]
+          },
+          {
+            "id": "R13",
+            "rule_id": "C1.a",
+            "name": "Overall lightness",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R14",
+            "rule_id": "C1.b",
+            "name": "Overall color family",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R15",
+            "rule_id": "C1.c",
+            "name": "Overall saturation",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R16",
+            "rule_id": "C2.a",
+            "name": "Assignment of colors to strokes and ground",
+            "status": "uncertain",
+            "candidate_observation": "Blue-gray granular marks lie on pale blue-gray ground, but identifiable arch strokes are absent.",
+            "difference": "The general palette is observable, but its assignment to arch strokes cannot be verified.",
+            "suggestion": "Provide recognizable arch strokes and intervening ground so the two color roles can be compared.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The arch stroke color role is unobservable.",
+            "related_check_ids": [
+              "R01"
+            ]
+          },
+          {
+            "id": "R17",
+            "rule_id": "C2.c",
+            "name": "Separation between stroke and ground colors",
+            "status": "uncertain",
+            "candidate_observation": "Granular marks contrast with their pale surroundings, but there are no identifiable arch strokes.",
+            "difference": "Local lightness separation specifically between arch strokes and adjacent ground cannot be assessed.",
+            "suggestion": "Provide visible arch strokes with immediately neighboring pale ground.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Contrast of the specified stroke and ground pair cannot be isolated.",
+            "related_check_ids": [
+              "R01",
+              "R16"
+            ]
+          },
+          {
+            "id": "R18",
+            "rule_id": "C3.a",
+            "name": "Color consistency among motifs",
+            "status": "uncertain",
+            "candidate_observation": "The granular field has a broadly consistent palette, but no fan instances are identifiable.",
+            "difference": "Color consistency among repeated fans cannot be verified.",
+            "suggestion": "Provide multiple recognizable fans whose stroke colors can be compared.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The motif population needed for this comparison is unobservable.",
+            "related_check_ids": [
+              "R01",
+              "R16"
+            ]
+          },
+          {
+            "id": "R19",
+            "rule_id": "C3.c",
+            "name": "Large-scale color distribution",
+            "status": "match",
+            "candidate_observation": null,
+            "difference": null,
+            "suggestion": null,
+            "evidence": "sufficient",
+            "severity": null,
+            "severity_reason": null,
+            "related_check_ids": []
+          },
+          {
+            "id": "R20",
+            "rule_id": "T1.a",
+            "name": "Fine surface detail",
+            "status": "difference",
+            "candidate_observation": "Dense, conspicuous granular and curling marks dominate the surface, with occasional larger cloudy marks.",
+            "difference": "The reference has faint fine mottling subordinate to the arches; the candidate's surface variation is prominent and organizing.",
+            "suggestion": "Reduce the prominence of granular marks and larger cloudy marks so the surface variation reads as faint mottling.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The detail assumes a dominant visual role instead of remaining subtle surface variation.",
+            "related_check_ids": [
+              "R22"
+            ]
+          },
+          {
+            "id": "R21",
+            "rule_id": "T1.c",
+            "name": "Fine-detail scale relative to the pattern",
+            "status": "uncertain",
+            "candidate_observation": "Fine granular marks are visible, but no arch strokes or arch intervals provide a scale reference.",
+            "difference": "Mottling size relative to the required arch strokes and spacing cannot be assessed.",
+            "suggestion": "Provide a candidate showing both surface mottling and recognizable nearby nested arches.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "The required relative-scale comparison lacks observable arches.",
+            "related_check_ids": [
+              "R01",
+              "R20"
+            ]
+          },
+          {
+            "id": "R22",
+            "rule_id": "T2.a",
+            "name": "Contrast of the fine mottling",
+            "status": "difference",
+            "candidate_observation": "The blue granular marks are plainly separated from their pale surroundings and dominate the visible texture.",
+            "difference": "The reference's fine mottling has faint local contrast, whereas the candidate's granular variation is conspicuous.",
+            "suggestion": "Bring the fine marks closer in lightness and color to their immediate surroundings so they remain visually subordinate.",
+            "evidence": "sufficient",
+            "severity": "major",
+            "severity_reason": "The increased detail contrast changes its necessary role from subtle variation to the dominant texture.",
+            "related_check_ids": [
+              "R20"
+            ]
+          },
+          {
+            "id": "R23",
+            "rule_id": "T3.a",
+            "name": "Surface regions carrying the fine mottling",
+            "status": "uncertain",
+            "candidate_observation": "Variation extends across the granular field, but separate arch stroke regions cannot be identified.",
+            "difference": "Fine variation across both pale ground and darker printed curves cannot be verified.",
+            "suggestion": "Provide an image with identifiable dark arch strokes and pale spaces, each showing visible surface detail.",
+            "evidence": "insufficient",
+            "severity": null,
+            "severity_reason": "Both required host color regions are not independently observable.",
+            "related_check_ids": [
+              "R01",
+              "R20"
+            ]
+          }
+        ],
+        "improvements": [
+          {
+            "id": "r2-e1",
+            "criterion_ids": [
+              "R01"
+            ],
+            "target": "R01 (major): see observation",
+            "severity": "major"
+          },
+          {
+            "id": "r2-e2",
+            "criterion_ids": [
+              "R20",
+              "R22"
+            ],
+            "target": "Cluster R20, R22 (major): see linked observations",
+            "severity": "major"
+          }
+        ]
+      },
+      "original_ranking_row": {
+        "round": 2,
+        "build": "004",
+        "decision": "differences_observed",
+        "match": 4,
+        "difference": 3,
+        "uncertain": 16,
+        "difference_severity": {
+          "major": 3,
+          "minor": 0,
+          "unknown": 0
+        }
+      },
+      "original_versus_previous": {
+        "against_round": 1,
+        "overall": "better",
+        "improved": [],
+        "regressions": [
+          "R05",
+          "R09",
+          "R10",
+          "R16",
+          "R17",
+          "R18",
+          "R20"
+        ],
+        "minor_shifts": []
+      }
+    }
+  ]
+}

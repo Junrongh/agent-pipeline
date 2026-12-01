@@ -34,6 +34,15 @@ def derive(items, last_round=False, **options):
 
 
 class Assessments(unittest.TestCase):
+    def test_round_limit_clears_actions_but_retains_major_and_uncertain_evidence(self):
+        items = [criterion('R1', 'difference', 'major'), criterion('R2', 'uncertain')]
+        self.assertTrue(derive(items)['next'])
+        result = derive(items, last_round=True)
+        self.assertEqual(result['stop_reason'], 'round_limit')
+        self.assertEqual(result['next'], [])
+        self.assertEqual(len(result['observations']), 2)
+        self.assertEqual(result['evidence_requests'][0]['criterion'], 'R2')
+
     def test_minor_difference_continues_but_delivery_acceptance_is_configurable(self):
         result = derive([criterion('R1', 'difference', 'minor')])
         self.assertEqual(result['observations'][0]['severity'], 'minor')
@@ -55,8 +64,8 @@ class Assessments(unittest.TestCase):
                                 last_round=True, accept_minor_max=threshold)
                 self.assertEqual(result['stop_reason'], reason)
                 self.assertEqual(result['decision'], 'stop')
-                if reason == 'only_minor_differences':
-                    self.assertEqual(result['next'], [])
+                self.assertEqual(result['next'], [])
+                self.assertEqual(len(result['observations']), count)
 
     def test_severity_transitions_and_legacy_observations(self):
         previous = derive([criterion('a', 'match'), criterion('b', 'difference', 'minor'),
