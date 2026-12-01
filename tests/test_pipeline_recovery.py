@@ -225,6 +225,28 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(manifest["validation"]["visual"]["status"], "failed")
             self.assertEqual(read(directory / "rounds.json")["delivered_build"], second)
 
+    def test_dynamic_fallback_without_evaluation_has_no_invented_card(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            case = root / 'output/versions/v/codex/model/example'
+            directory = case / 'evidence/attempt-1'
+            row = {'round': 0, 'build': '001', 'stop_reason': None,
+                   'review': {'status': 'unavailable'}}
+            state = {'rounds': [row], 'fallback': {'reason': 'repair budget'}}
+            write(directory / 'builds/001/build.json', {'graph': 'example'})
+            snap = {'agent': 'codex', 'model': 'model', 'judged': True,
+                    'card_selection': 'dynamic', 'max_rounds': 6}
+            manifest = {'images': {}, 'pmg': {}, 'validation': {}, 'run': {'evaluator': {}}}
+            with patch.object(runner, 'ROOT', root):
+                task = runner.Attempt(case, directory, state, snap, {}, case / 'reference.png',
+                                      None, SimpleNamespace(accept_minor_max=3))
+                with patch.object(runner, 'publish_delivery', return_value={'status': 'passed'}), \
+                        patch.object(runner, 'delivery_diagnostics', return_value={'errors': []}):
+                    task.deliver(manifest)
+            self.assertEqual(manifest['validation']['visual']['status'], 'not_checked')
+            self.assertNotIn('card', manifest['run']['evaluator'])
+            self.assertEqual(manifest['delivered_build'], '001')
+
     def test_judged_ranking_includes_evidence_gaps_and_preserves_later_tie_break(self):
         def row(number, difference, uncertain):
             return {"round": number, "build": str(number), "decision": "differences_observed",

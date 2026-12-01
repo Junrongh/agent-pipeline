@@ -82,7 +82,12 @@ class JudgedLoop(unittest.TestCase):
 
         def judge(agent, config, prompt, images, cwd, timeout, stdout, stderr, **kwargs):
             judge_sessions.append((cwd, [path.name for path in images]))
-            return native_response(stdout, f'judge-{len(judge_sessions)}', card if len(images) == 1 else next(grades))
+            self.assertEqual(len(images), 2)
+            from pmg_agent.evaluator import open_rubric
+            answer = next(grades)
+            if answer:
+                answer = {**card, **answer, 'phase': 'evaluate_dynamic', 'protocol_version': open_rubric.DYNAMIC_PROTOCOL}
+            return native_response(stdout, f'judge-{len(judge_sessions)}', answer)
 
         def creator(agent, config, prompt, images, cwd, timeout, stdout, stderr, **kwargs):
             context = json.loads(prompt.split('Action inputs:\n', 1)[1].split('\n\n', 1)[0])
@@ -144,9 +149,9 @@ class JudgedLoop(unittest.TestCase):
             manifest, rounds = read(case / 'manifest.json'), read(attempt / 'rounds.json')
             self.assertEqual(manifest['validation']['visual']['status'], 'failed')
             self.assertEqual(manifest['validation']['compile']['status'], 'passed')
-            self.assertEqual((rounds['final_round'], rounds['delivered_round'], rounds['delivered_build']), (2, 0, '001'))
-            self.assertEqual((case / 'render.png').read_bytes(), (attempt / 'builds/001/render-rgb.png').read_bytes())
-            self.assertNotEqual((case / 'render.png').read_bytes(), (attempt / 'builds/003/render-rgb.png').read_bytes())
+            self.assertEqual((rounds['final_round'], rounds['delivered_round'], rounds['delivered_build']), (2, 2, '003'))
+            self.assertNotEqual((case / 'render.png').read_bytes(), (attempt / 'builds/001/render-rgb.png').read_bytes())
+            self.assertEqual((case / 'render.png').read_bytes(), (attempt / 'builds/003/render-rgb.png').read_bytes())
             self.assertEqual([r['review']['status'] for r in rounds['rounds']], ['ok', 'unavailable', 'ok'])
             self.assertEqual(rounds['rounds'][-1]['stop_reason'], 'round_limit')
             self.assertEqual(requests[-1]['base_build'], '002')
@@ -171,9 +176,12 @@ class JudgedLoop(unittest.TestCase):
             for key, value in archived_colour['versus_previous']['delta'].items():
                 self.assertEqual(colour['versus_previous']['delta'][key], float(format(value, '.4g')))
             self.assertEqual([x['id'] for x in requests[-1]['expected']], ['r0-e1'])
-            self.assertEqual(len(judge_sessions), 4)
+            self.assertEqual(len(judge_sessions), 3)
+            self.assertFalse((attempt / "card.json").exists())
+            self.assertTrue((attempt / "builds/003/evaluation/card.json").is_file())
+            self.assertIsNone(rounds["rounds"][-1]["review"]["versus_previous"])
             self.assertEqual(len(set(cwd for cwd, _ in judge_sessions)), len(judge_sessions))
-            self.assertEqual(len(manifest['sessions']), 7)
+            self.assertEqual(len(manifest['sessions']), 6)
             self.assertEqual(manifest['model_transport'], 'fixture')
             if compare_group is None:
                 return gallery(root, version)

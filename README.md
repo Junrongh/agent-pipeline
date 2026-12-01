@@ -8,7 +8,7 @@ Creator 交付的是使用 PySBS 构建并保存 SBS 的 `build.py`；执行脚�
 
 持续 Codex 会话首次 draft 发送完整执行与构建说明（不含修订策略）；确认续接同一会话后，repair/revise 使用增量请求，不重复 PySBS 指南、材质 brief 和公共构图规则；首次 revise 在动态输入之后加载完整修订策略，同会话已有成功 revise 后加载 revision-refresh.md 短提醒，仍发送完整当前脚本、对应图片、反馈或失败诊断、输出协议及可用节点预览信息。独立会话保持完整 prompt，self-review 仍为独立调用；draft 响应重试保留完整说明。历史持续会话若缺少完整初始化标记，先补发一次完整说明。实际请求保存在各调用的 prompt.txt，call.json 的 prompt_mode 标明 full 或 incremental。
 
-Frozen evaluator 的参考卡协议保持不变，新的候选评审使用 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；最佳轮次按严重度排序：先最小化尚未排除的验收阻碍 `major + unknown + uncertain`，再依次最小化 `uncertain`、`major`、`minor`，全部相同则选择较晚轮次。此处 uncertain 代表缺少排除问题的证据，不改写为 major，也不生成修改建议；已知差异变得不可评估不能获得排序收益。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仍继续修订；末轮符合阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
+动态 evaluator 使用 `pmg-open-reference-rubric-1113-dynamic-v1`，同一回答输出逐轮选卡与评价。历史冻结评审保留 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；历史冻结卡的最佳轮次按严重度排序（动态模式交付最新有效评审轮）：先最小化尚未排除的验收阻碍 `major + unknown + uncertain`，再依次最小化 `uncertain`、`major`、`minor`，全部相同则选择较晚轮次。此处 uncertain 代表缺少排除问题的证据，不改写为 major，也不生成修改建议；已知差异变得不可评估不能获得排序收益。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仍继续修订；末轮符合阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
 
 在 self 和 judged 两种模式下，creator 每次视觉修订都会收到参考图、当前基础 build 的完整 `build.py` 和该脚本实际生成的渲染图。请求中标明两张图的角色；如果沿用更早一轮的评审建议，反馈会标明其来源 build。
 
@@ -36,7 +36,7 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 & $py -m pmg_agent run codex --reference data/mini-test/0011.jpg --prompt-file prompts/tasks/material-brief.md --evaluator 1 --output-version trial-01
 ```
 
-`--evaluator 1` 使用 Frozen open-rubric 评审，支持 Codex、Claude 和 Gemini。`--evaluator 0` 使用 creator 后端的独立自评会话，也支持 DSH。默认包括初稿 round 0 和最多 6 次视觉修订；`--max-rounds 0` 只评初稿。默认 creator 时间预算 1800 秒，技术修复上限 6 次，creator 与自评合计上限 30 次。逐轮 judge、制卡和自评分别计时。
+`--evaluator 1` 使用逐轮动态 open-rubric 评审，支持 Codex、Claude 和 Gemini。`--evaluator 0` 使用 creator 后端的独立自评会话，也支持 DSH。默认包括初稿 round 0 和最多 6 次视觉修订；`--max-rounds 0` 只评初稿。默认 creator 时间预算 1800 秒，技术修复上限 6 次，creator 与自评合计上限 30 次。逐轮 judge 和自评分别计时；动态模式无独立制卡调用。
 
 - 在命令末尾加 `--preview-prompt` 可离线查看初稿的实际 prompt。
 - 加 `--resume` 并使用相同的运行参数继续当前 attempt。`--attempt 2` 为同一材质显式开始第二次实验。配置、输入、模板或预算发生变化时使用新 attempt 或新输出版本。
@@ -47,7 +47,7 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 
 使用 Python 3.12，运行 `python -m pip install -r requirements.txt` 安装 [依赖](requirements.txt)，在同一环境安装 Adobe Substance Automation Toolkit 随附的 PySBS wheel。工具路径配置在 [designer.yaml](config/designer.yaml)，本机覆盖可将 [local.example.yaml](config/local.example.yaml) 复制为 `config/local.yaml`。可用 `python -m pmg_agent.sbs.docs` 从本机 SAT 生成查询文档。Codex、Claude 和 Gemini 需要对应原生 CLI。DSH 使用专用 Node 环境，可通过 `npm install --prefix agent-state/dsh/runtime --save-exact @deepseek-ai/dsh@0.2.0-rc.2` 安装。
 
-[llm.yaml](config/llm.yaml) 配置后端、路由和模型；[evaluator.yaml](config/evaluator.yaml) 配置 Frozen 卡、匹配模式、评审超时和重试次数。Codex 默认用 ChatGPT 订阅；项目专用登录入口为：
+[llm.yaml](config/llm.yaml) 配置后端、路由和模型；[evaluator.yaml](config/evaluator.yaml) 配置匹配模式、评审超时和重试次数。Codex 默认用 ChatGPT 订阅；项目专用登录入口为：
 
 ```powershell
 & $py -m pmg_agent cli codex login
@@ -92,7 +92,7 @@ $caseDir = 'output/versions/trial-01/codex/gpt-6.1-sol/0011'
 | `prompts/`、`config/`、`tests/` | Git 跟踪的材质 brief、动作模板、rubric、无密钥配置和回归测试 |
 | `data/` | 工程内的实际输入数据，Git 忽略；case 会保存参考图副本和 SHA-256 |
 | `output/versions/<version>/<agent>/<model>/<stem>/` | 当前交付的 manifest、参考图、SBS、render、对比图和用量 |
-| `evidence/attempt-<n>/`（case 内） | 每次尝试的配置、脚本、模型输入与响应、轮次、各次 build、Frozen 卡、判定、费用和最终复验 |
+| `evidence/attempt-<n>/`（case 内） | 每次尝试的配置、脚本、模型输入与响应、轮次、各次 build、逐轮规则卡、判定、费用和最终复验 |
 | `output/evaluator/`、`output/visualization/` | 参考卡库、重评和可重建的静态页面 |
 | `.runtime/work/` | 每次调用独立工作区。正常结束后清理已归档的成功调用，错误或中断调用可用于诊断 |
 
@@ -116,3 +116,7 @@ $caseDir = 'output/versions/trial-01/codex/gpt-6.1-sol/0011'
 ```
 
 在具备 SAT、Designer 和 PySBS 的机器上，集成测试使用真实脚本执行、编译、渲染和交付复验，模型响应使用固定测试数据。它们覆盖 self/judged、中断恢复、修复、重复脚本，以及最后一轮与交付轮不同的情形。测试页面中的模拟模型标记用于区分这类样例与真实模型实验。
+
+### 逐轮动态规则卡
+
+主 pipeline 的 `--evaluator 1` 在每轮正式渲染后，将 reference 与 render 一起交给独立 evaluator，从通用 rubric 动态选择检查并评价。draft 不再并行生成冻结卡，不复用共享卡；本轮卡和评价存于 `builds/<build>/evaluation/`。检查 ID 仅在本轮有效，因此不生成按 ID 的跨轮改善判断，也不按不同卡的缺陷数量选优；交付最新有效评审轮。历史冻结流程保留在 `freeze-card` 标签，独立 prepare-cards / rejudge 入口仍兼容历史数据。

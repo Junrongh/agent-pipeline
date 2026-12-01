@@ -40,6 +40,7 @@ def _fingerprint(args, reference, brief, config, model, version):
     assets.extend(p for p in {ROOT / "config/local.yaml", (ROOT / args.config).parent / "local.yaml"} if p.is_file())
     return {"agent": args.agent, "attempt": args.attempt, "model": model, "version": version,
             "provider": config[AGENT_SECTIONS[args.agent]]["provider"], "judged": bool(args.evaluator),
+            "card_selection": "dynamic" if args.evaluator else None,
             "input": {"path": reference.relative_to(ROOT).as_posix(), "sha256": digest(reference)},
             "brief": brief, "max_rounds": args.max_rounds if args.max_rounds is not None else records.DEFAULT_MAX_ROUNDS,
             "max_calls": args.max_calls, "max_repairs": args.max_repairs, "call_retries": args.call_retries,
@@ -305,7 +306,9 @@ class Attempt:
                 raise ValueError(", ".join(problems))
             previous = next((r["review"] for r in reversed(rounds) if r["review"]["status"] == "ok"), None)
             review = evaluate_build(self.directory, build, number, self.reference, snap["agent"], snap["model"],
-                                    self.settings, self.session, self.card_future.result(), previous, snap["max_rounds"],
+                                    self.settings, self.session,
+                                    None if snap.get("card_selection") == "dynamic" else self.card_future.result(),
+                                    previous, snap["max_rounds"],
                                     root=ROOT, config=self.config)
             if review["status"] == "ok":
                 expected, source = review["next"], build
@@ -358,6 +361,12 @@ class Attempt:
         fallback = "fallback" in self.s
         if self.snap["judged"]:
             valid = [r for r in rows if r["review"]["status"] == "ok"]
+            if self.snap.get("card_selection") == "dynamic":
+                # Different local check sets cannot be ranked by raw defect counts.
+                ranked = list(reversed(valid))
+                if fallback:
+                    ranked.extend(r for r in reversed(rows) if r["review"]["status"] != "ok")
+                return ranked if fallback else ranked[:1]
             ranked = sorted(valid, key=lambda r: (*open_rubric.round_key(r["review"]["ranking_row"]), r["round"]),
                             reverse=True)
             if fallback:
@@ -415,10 +424,18 @@ class Attempt:
         manifest.update(status="completed" if visual == "passed" else "failed", final_round=rows[-1]["round"],
                         delivered_round=chosen["round"], delivered_build=build)
         if self.snap["judged"]:
-            card = self.card_future.result()
-            manifest["run"]["evaluator"].update(rubric_sha256=card["frozen_sha256"], judge_model=self.snap["model"],
-                                                accept_minor_max=self.settings.accept_minor_max,
-                                                card=(self.directory / "card.json").relative_to(ROOT).as_posix())
+            dynamic = self.snap.get("card_selection") == "dynamic"
+            card_path = (self.directory / "builds" / build / "evaluation" / "card.json"
+                         if dynamic else self.directory / "card.json")
+            evaluator = manifest["run"]["evaluator"]
+            evaluator.update(judge_model=self.snap["model"], accept_minor_max=self.settings.accept_minor_max,
+                             card_selection="dynamic" if dynamic else "frozen",
+                             delivery_selection="latest_valid" if dynamic else "fixed_card_rank")
+            # A technical fallback can deliver an unreviewed build; never invent its selection evidence.
+            if not dynamic or chosen["review"]["status"] == "ok":
+                card = read(card_path) if dynamic else self.card_future.result()
+                evaluator.update(rubric_sha256=card["frozen_sha256"],
+                                 card=card_path.relative_to(ROOT).as_posix())
         diagnostics = delivery_diagnostics(self.case, manifest)
         if diagnostics["errors"]:
             raise ValueError("; ".join(diagnostics["errors"]))
@@ -507,10 +524,10 @@ def run_pipeline(args):
             if importlib.util.find_spec("pysbs") is None:
                 raise ValueError("PySBS missing in the active Python interpreter")
             run = Attempt(case, attempt, state, snapshot, config, frozen, toolchain, settings)
-            if snapshot["judged"]:
+            if snapshot["judged"] and snapshot.get("card_selection") != "dynamic":
                 pool = ThreadPoolExecutor(max_workers=1)
             try:
-                if snapshot["judged"]:
+                if snapshot["judged"] and snapshot.get("card_selection") != "dynamic":
                     run.card_future = pool.submit(prepare_card, attempt, frozen, args.agent, model, settings, run.session,
                                                   root=ROOT, stem=case.name, config=config)
                 while state["phase"] != "delivery":

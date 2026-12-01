@@ -50,7 +50,7 @@ def main():
     task.add_argument('--evaluator', type=int, choices=(0, 1), default=0,
                       help='0 (default): no evaluator, the agent judges its own rounds; 1: the rubric-1113 evaluator, '
                            'fresh read-only sessions of the same agent and model compare each round with the '
-                           "reference's frozen card of checks (codex, claude, gemini; a missing card is created first)")
+                           "reference image and render, selecting relevant rubric checks afresh each round (codex, claude, gemini)")
     task.add_argument('--timeout-seconds', type=int, default=1800)
     task.add_argument('--config', type=Path, default=ROOT / 'config/llm.yaml')
     task.add_argument('--usage-pricing', type=Path, default=ROOT / 'config/model-pricing.json')

@@ -1,4 +1,4 @@
-"""Direct, restartable PySBS build, frozen-card, visual judge and delivery stages."""
+"""Restartable PySBS build, dynamic/legacy visual judging and delivery stages."""
 
 from contextlib import contextmanager
 import hashlib
@@ -172,14 +172,17 @@ def evaluate_build(attempt, build_id, number, reference, agent, model, settings,
         raise ValueError(f'build {build_id} is ineligible for round {number}')
     inputs = {'build': build_id, 'round': number, 'reference_sha256': digest(reference),
               'render_sha256': digest(build / files.RENDER), 'script_sha256': digest(build / 'build.py'),
-              'card_sha256': card['frozen_sha256'], 'judge_agent': agent, 'judge_model': model,
+              'card_sha256': card['frozen_sha256'] if card else None, 'judge_agent': agent, 'judge_model': model,
               'max_rounds': max_rounds, 'accept_minor_max': settings.accept_minor_max, 'previous_review_sha256': (
                   open_rubric.sha256(open_rubric.canonical(previous_review)) if previous_review else None)}
+    if card is None:
+        inputs.update(selection_mode='dynamic', rubric_sha256=open_rubric.rubric_sha256(),
+                      prompt_sha256=open_rubric.template_sha256('evaluate-dynamic.md'), match_mode=settings.match_mode)
     if inputs['render_sha256'] != record['render_sha256'] or inputs['script_sha256'] != record['script_sha256']:
         raise ValueError('build outputs changed before visual review')
-    if inputs['reference_sha256'] != card['reference_sha256']:
+    if card and inputs['reference_sha256'] != card['reference_sha256']:
         raise ValueError('reference image differs from its frozen card')
-    if open_rubric.sha256(open_rubric.canonical(card['package'])) != card['frozen_sha256']:
+    if card and open_rubric.sha256(open_rubric.canonical(card['package'])) != card['frozen_sha256']:
         raise ValueError('frozen card content digest mismatch')
     destination = build / files.EVALUATION
     if destination.is_dir():
@@ -189,9 +192,16 @@ def evaluate_build(attempt, build_id, number, reference, agent, model, settings,
         saved = _read(destination / files.REVIEW)
         if done['status'] == 'ok' and digest(destination / files.FEEDBACK) != saved['feedback_sha256']:
             raise ValueError('committed feedback no longer matches its review')
+        if inputs.get('selection_mode') == 'dynamic' and done['status'] == 'ok':
+            selection = cards.load(destination / 'card.json')
+            if (selection['frozen_sha256'] != _read(destination / files.FEEDBACK)['targets_sha256']
+                    or selection['reference_sha256'] != inputs['reference_sha256']
+                    or selection['render_sha256'] != inputs['render_sha256']
+                    or selection['round'] != number or selection['build'] != build_id):
+                raise ValueError('committed round card no longer matches feedback')
         return saved
-    evaluator = {'judge_agent': agent, 'judge_model': model, 'rubric_version': card['rubric_version'],
-                 'rubric_sha256': card['frozen_sha256']}
+    evaluator = {'judge_agent': agent, 'judge_model': model, 'rubric_version': open_rubric.RUBRIC_VERSION,
+                 'rubric_sha256': card['frozen_sha256'] if card else open_rubric.rubric_sha256()}
     context = open_judge.new_context()
     start = time.monotonic()
     run = RecordedSession(session, attempt, 'judge', agent, model, root, inputs,
@@ -208,6 +218,8 @@ def evaluate_build(attempt, build_id, number, reference, agent, model, settings,
         else:
             # Commit retry outcomes before deriving the review, so a restart can reuse the accepted answer.
             run.validation_results(temporary / 'judge' / 'call-record.json')
+            if card is None:
+                card = cards.load(temporary / 'card.json')
             _save(temporary / files.FEEDBACK, feedback)
             feedback_hash = digest(temporary / files.FEEDBACK)
             result = review.derive(evaluator, feedback, card, previous_review, number >= max_rounds, feedback_hash,

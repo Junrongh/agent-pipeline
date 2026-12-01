@@ -16,6 +16,7 @@ from ..prompt_templates import render_prompt, read_prompt as read_shared_prompt
 
 PROMPTS = ROOT / 'prompts' / 'visual-evaluator'
 PROTOCOL = 'pmg-open-reference-rubric-1113-v1'
+DYNAMIC_PROTOCOL = 'pmg-open-reference-rubric-1113-dynamic-v1'
 EVALUATION_PROTOCOL = 'pmg-open-reference-rubric-1113-evaluation-v2'
 RUBRIC_VERSION = 'rubric-1113-draft-1'
 VERSION = 'rubric-1113'  # library_version of feedback and the output folder name
@@ -101,7 +102,7 @@ def _stage_template(name):
 
 def template_sha256(name):
     """Hash the stage's actual static inputs, including shared terminology."""
-    extra = read_prompt('rubric.md') if name == 'reference-card.md' else ''
+    extra = read_prompt('rubric.md') if name in ('reference-card.md', 'evaluate-dynamic.md') else ''
     return sha256(_stage_template(name) + read_prompt('common.md') + extra
                   + read_shared_prompt('shared/visual-terminology.md'))
 
@@ -116,17 +117,17 @@ def judge_package(package):
 
 
 def prompt(phase, agent, images, match_mode, package=None, *, image_access_mode='files'):
-    """The full prompt of stage 'card' (reference image only) or 'evaluate' (reference, render and the frozen package)."""
+    """Render a legacy card/evaluate prompt or the single-call dynamic pair evaluation."""
     check_match_mode(match_mode)
-    if phase not in ('card', 'evaluate'):
-        raise ValueError('phase must be card or evaluate')
-    return fill(_stage_template('reference-card.md' if phase == 'card' else 'evaluate-candidate.md'), {
+    if phase not in ('card', 'evaluate', 'dynamic'):
+        raise ValueError('phase must be card, evaluate or dynamic')
+    return fill(_stage_template({'card': 'reference-card.md', 'evaluate': 'evaluate-candidate.md', 'dynamic': 'evaluate-dynamic.md'}[phase]), {
         'common': read_prompt('common.md'),
         'terminology': read_shared_prompt('shared/visual-terminology.md'),
-        'protocol': PROTOCOL if phase == 'card' else EVALUATION_PROTOCOL,
+        'protocol': DYNAMIC_PROTOCOL if phase == 'dynamic' else PROTOCOL if phase == 'card' else EVALUATION_PROTOCOL,
         'rubric_version': RUBRIC_VERSION,
         'match_mode': match_mode, 'image_access': image_access(agent, images, access_mode=image_access_mode),
-        'rubric': read_prompt('rubric.md') if phase == 'card' else '',
+        'rubric': read_prompt('rubric.md') if phase in ('card', 'dynamic') else '',
         'package': json.dumps(package, ensure_ascii=False, indent=2)})
 
 
@@ -393,3 +394,17 @@ def improvements(number, order, criteria):
         result.append({'criterion_ids': members, 'target': target, 'severity': severity})
     result.sort(key=lambda item: {'major': 0, 'unknown': 1, 'minor': 2}[item['severity']])
     return [{'id': f'r{number}-e{index}', **item} for index, item in enumerate(result[:MAX_IMPROVEMENTS], 1)]
+
+
+def dynamic_errors(data, match_mode):
+    """Validate both the round-local selection and its complete evaluation in one response."""
+    errors = []
+    if data.get('protocol_version') != DYNAMIC_PROTOCOL or data.get('phase') != 'evaluate_dynamic':
+        errors.append('dynamic protocol_version or phase mismatch')
+    if data.get('match_mode') != match_mode:
+        errors.append('match_mode mismatch')
+    errors += card_errors({**data, 'protocol_version': PROTOCOL, 'phase': 'reference_only'}, rules())
+    if isinstance(data.get('reference_card'), dict) and isinstance(data['reference_card'].get('checks'), list):
+        errors += evaluation_errors({**data, 'protocol_version': EVALUATION_PROTOCOL, 'phase': 'evaluate_frozen'},
+                                    data['reference_card'])
+    return errors

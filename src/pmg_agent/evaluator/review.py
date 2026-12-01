@@ -101,7 +101,11 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
     return {'status': 'ok', **head(run_evaluator, build, number), 'library_version': feedback.get('library_version'),
             'protocol_version': feedback.get('protocol_version'),
             'judge_decision': judge_decision, 'feedback_sha256': feedback_sha256,
-            'observations': observations, 'versus_previous': _versus(row, statuses, severities, previous) if number else None,
+            'selection_mode': feedback.get('selection_mode', 'frozen'),
+            'observations': observations, 'versus_previous': (None if feedback.get('selection_mode') == 'dynamic'
+                else _versus(row, statuses, severities, previous) if number else None),
+            'comparison_note': ('Round-local checks are not comparable by ID or count.'
+                                if feedback.get('selection_mode') == 'dynamic' else None),
             'decision': decision, 'stop_reason': reason, 'next': suggestions,
             'evidence_requests': [{'criterion': item['id'], 'request': item.get('suggestion')}
                                   for item in feedback['criteria'] if item['status'] == 'uncertain'],

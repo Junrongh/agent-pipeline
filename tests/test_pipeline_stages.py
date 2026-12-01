@@ -82,6 +82,41 @@ class PipelineStages(unittest.TestCase):
         self.script.write_text('first', encoding='utf-8')
         self.assertEqual(self.fake_build('005')['round'], 2)
 
+    def test_dynamic_selection_two_images_no_cache_and_restart_integrity(self):
+        self.fake_build('001')
+        answer = {**card_answer(), 'protocol_version': open_rubric.DYNAMIC_PROTOCOL,
+                  'phase': 'evaluate_dynamic', 'evaluations': [{'check_id': 'R01', 'status': 'match'}],
+                  'render_analysis': dict.fromkeys(open_rubric.LAYER_NAMES, 'lines'),
+                  'layer_summaries': dict.fromkeys(open_rubric.LAYER_NAMES, 'lines')}
+        seen = []
+        def session(prompt, images, cwd, timeout, out, err):
+            seen.append(images)
+            print(json.dumps({'type': 'thread.started', 'thread_id': 'dynamic-test'}), file=out)
+            self.assertEqual(len(images), 2)
+            self.assertIn('Complete generic rubric:', prompt)
+            print(json.dumps({'type': 'item.completed', 'item': {'type': 'agent_message',
+                              'text': json.dumps(answer)}}), file=out)
+            return 0
+        def evaluate():
+            return stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
+                                         self.settings, session, None, None, 6, root=self.root)
+        result = evaluate()
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertEqual(result['selection_mode'], 'dynamic')
+        self.assertFalse((self.attempt / 'card.json').exists())
+        path = self.attempt / 'builds/001/evaluation/card.json'
+        card = read(path)
+        self.assertTrue(card['candidate_visible_during_card_creation'])
+        self.assertEqual(evaluate(), result)
+        self.assertEqual(len(seen), 1)
+        card['package']['reference_card']['checks'][0]['required'] = 'tampered'
+        path.write_text(json.dumps(card))
+        with self.assertRaisesRegex(ValueError, 'edited'):
+            evaluate()
+        bad = {**answer, 'evaluations': []}
+        self.assertTrue(open_rubric.dynamic_errors(bad, 'texture'))
+        self.assertTrue(open_rubric.dynamic_errors(answer, 'layout'))
+
     def test_frozen_card_reuse_judge_retry_publish_and_unavailable(self):
         self.fake_build('001')
         self.script.write_text('second', encoding='utf-8')

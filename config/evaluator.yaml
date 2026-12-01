@@ -29,23 +29,23 @@ contract:
   exact_layout_required: false
   alignment_rule: 外观评价不要求斑块逐像素或精确位置对应；仍要求整体组织、尺度、色彩和纹理关系。
 
-# Round-loop evaluator for `run --evaluator 1`: the rubric-1113 open-description protocol. The same agent CLI and
-# model as the creating agent judge in fresh read-only sessions. Stage 1 writes a frozen reference card (checks for
-# one reference image, from the generic rubric in prompts/visual-evaluator/) once per reference and model; stage 2 gives
-# every check of that card one status (match, difference or uncertain) for each round's render. No scores.
+# Round-loop evaluator: one independent reference+render call after each successful round.
+# Each call selects relevant generic rules and evaluates its own round-local checks.
+# No reference-only call during draft and no shared frozen card in the main pipeline.
 open_rubric:
   # Maximum minor-only differences accepted at delivery; 0 disables. Revisions continue until the last round.
   accept_minor_max: 3
   # texture: keep the structure and texture rules, allow documented random position changes; layout: also keep
-  # the specified positions and instance correspondence. It is frozen into each card when the card is created.
+  # the specified positions and instance correspondence. It is recorded in each round-local card.
   match_mode: texture
   # Extra identical sessions after a failed one (non-zero exit, invalid JSON or failed checks); a timeout is not retried.
-  # Applies to card creation and to each round's evaluation alike.
+  # Applies to each round's evaluation.
   max_retries: 1
   # Timeout of one judge session; (max_retries + 1) sessions should fit in wait_timeout_seconds.
   session_timeout_seconds: 600
   # How long an evaluation may take after its build before the round continues without it.
   wait_timeout_seconds: 1300
-  # Folder of the frozen cards (<stem>/card.json). null = output/evaluator/rubric-1113/<model slug>/cards;
+  # Legacy prepare-cards/rejudge only; dynamic pipeline does not read this store.
+  # Folder of frozen cards; null = output/evaluator/rubric-1113/<model slug>/cards;
   # a relative path is resolved against the project root.
   card_store: null

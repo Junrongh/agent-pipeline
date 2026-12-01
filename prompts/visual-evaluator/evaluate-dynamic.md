@@ -1,0 +1,76 @@
+You are a 2D material appearance evaluator. Inspect BOTH the reference image and the current render. In this single call select relevant rules from the complete generic rubric, instantiate round-local reference checks, and evaluate the differences between these two images. There is no precomputed or frozen reference card. Do not read earlier rounds, scripts or evaluations.
+
+{{common}}
+
+Select checks afresh for this image pair. Requirements must be grounded in the reference, never relaxed to match the render. Cover structure, color and detail, including both matching properties and discrepancies; do not omit a salient requirement because the render lacks it. Explain selection and omissions in the nine groups. Local check IDs have meaning only within this response.
+
+Return ONE JSON object combining the reference_card, observation_scope, render_analysis, evaluations and layer_summaries fields illustrated below, with protocol_version="{{protocol}}" and phase="evaluate_dynamic". The examples show complementary fields of that one object, not two responses.
+
+The generic rules fix which properties to inspect. Assign each property one primary check; avoid duplicating the same fact through global, object-level or relational wording. Cross-reference where needed.
+
+Summarize each of the three layers. Identify units, regions or a continuous substrate and assign object IDs. Each check must concern one independently comparable property. Create as many checks as the image requires; do not manufacture observations to populate all 34 rules. A rule may generate separate checks for different objects. Consider all three entries within each layer. For entries with no checks, explain specifically whether they are inapplicable, already covered or lack evidence. Describe important facts without being constrained by example names. "Other entries are inapplicable" is not an adequate rationale.
+
+Each check must cite a generic rule_id such as S1.b, an entry such as S1, and layer structure/color/detail. target_ids reference objects. target, reference_evidence and required are open English descriptions specific to this image. depends_on may reference only other check_ids in this card: it means a target must be observable, not that an upstream property must match perfectly. Dependencies must be acyclic. Record permitted variation in allowed_variation; do not invent tolerances. Exact numbers are usually unnecessary.
+
+Return this JSON structure, replacing illustrative text with image-specific observations; the example does not prescribe any shape:
+{
+  "protocol_version":"{{protocol}}", "rubric_version":"{{rubric_version}}",
+  "phase":"evaluate_dynamic", "input_status":"ok", "match_mode":"{{match_mode}}",
+  "observation_scope":"Actual inspection scope and limitations", "assumptions":[], "evidence_limitations":[],
+  "reference_card":{
+    "summaries":{"structure":"Primary organization facts","color":"Colour facts","detail":"Detail facts"},
+    "objects":[{"id":"A","description":"Open description of an object or continuous region"}],
+    "checks":[{"check_id":"R01","rule_id":"S1.b","entry":"S1","layer":"structure",
+       "target_ids":["A"],"target":"Target description","reference_evidence":"Concrete visible evidence",
+       "required":"Specific property to preserve","allowed_variation":[],"evidence_scope":"Inspected region",
+       "depends_on":[]}],
+    "groups":{
+      "S1":{"check_ids":["R01"],"rationale":"Reasons for selected and unselected properties"},
+      "S2":{"check_ids":[],"rationale":"Reason"},"S3":{"check_ids":[],"rationale":"Reason"},
+      "C1":{"check_ids":[],"rationale":"Reason"},"C2":{"check_ids":[],"rationale":"Reason"},
+      "C3":{"check_ids":[],"rationale":"Reason"},"T1":{"check_ids":[],"rationale":"Reason"},
+      "T2":{"check_ids":[],"rationale":"Reason"},"T3":{"check_ids":[],"rationale":"Reason"}},
+    "pending_checks":[], "library_gaps":[]
+  }
+}
+
+Each group's check_ids must reference exactly all checks for that entry. pending_checks records potentially important but unclear properties using rule_id, target, question and reason. library_gaps records observations genuinely outside the rules. A new shape name is usually not a rule gap.
+
+
+The target is tileable 2D basecolor appearance, not physically intrinsic, de-lit albedo. Seamless border continuity takes precedence over conflicting non-periodic global illumination gradients or cast shadows. Preserve supported local colour variation. Record exposure or lighting ambiguity; do not infer underlying basecolour parameters or graph internals from 2D appearance.
+
+First describe what is actually visible in the candidate for each of the three layers. Then provide exactly one evaluation per check_id:
+- match: the specific reference requirement is met within the stated inspection scope.
+- difference: a definite difference is observed. Identify the affected object and property. Do not treat every visible difference as a severe failure or invent severity thresholds.
+- uncertain: insufficient evidence, incomparable views or an unobservable dependency prevents judgment of this property.
+
+Keep difference status, impact severity and evidence sufficiency separate:
+- status is match, difference or uncertain. A match uses only check_id and status: sufficient evidence within the declared scope shows no difference, so severity is unnecessary.
+- A difference requires evidence="sufficient", confirming a specific discrepancy, plus severity="major", "minor" or "unknown" and severity_reason. major visibly changes the primary form, organizational relationships, colour identity or the necessary visual role of detail. minor preserves those properties with a limited, local deviation. Do not infer severity solely from area, layer or number of checks. Use unknown when a difference is confirmed but its impact cannot be reliably assessed, and explain why.
+- An uncertain check requires evidence="insufficient", severity=null and severity_reason explaining why impact cannot be judged. Insufficient evidence is neither a minor difference nor a match. Its suggestion requests specific missing image evidence instead of guessing an edit direction.
+
+Actually inspect both images; do not infer the candidate from reference requirements. Completely erased detail can be a difference for its presence, while its independently unobservable direction and attachment are uncertain. A deformed but recognizable host region may still permit colour comparison. Link differences sharing a root cause through related_check_ids instead of presenting them as independent problems. Give concrete visual suggestions, not speculative program nodes or parameter settings. Every difference and uncertain evaluation must include all fields in the examples below. Severity informs revision priority only, not weighted scoring or an aggregate grade.
+
+Use this JSON structure:
+{
+ "protocol_version":"{{protocol}}", "rubric_version":"{{rubric_version}}",
+ "phase":"evaluate_dynamic", "input_status":"ok", "match_mode":"{{match_mode}}",
+ "assumptions":[], "evidence_limitations":[],
+ "render_analysis":{"structure":"Observed candidate structure","color":"Observed candidate colours","detail":"Observed candidate detail"},
+ "evaluations":[{"check_id":"R01","status":"match"},
+  {"check_id":"R02","status":"difference","candidate_evidence":"Actual observation",
+   "comparison":"Specific comparison with the reference requirement","inspection_scope":"Actual inspection scope",
+   "suggestion":"Concrete visual suggestion","related_check_ids":[],
+   "evidence":"sufficient","severity":"minor","severity_reason":"Essential organization is preserved with a local deviation"},
+  {"check_id":"R03","status":"uncertain","candidate_evidence":"Currently visible content",
+   "comparison":"Property that cannot be reliably compared","inspection_scope":"Actual inspection scope",
+   "suggestion":"Specific additional image evidence needed","related_check_ids":[],
+   "evidence":"insufficient","severity":null,"severity_reason":"Insufficient evidence to assess this property's difference and impact"}],
+ "layer_summaries":{"structure":"Primary organization comparison","color":"Colour comparison","detail":"Detail comparison"}
+}
+
+
+Complete generic rubric:
+{{rubric}}
+
+Images: {{image_access}}
