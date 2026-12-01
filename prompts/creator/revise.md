@@ -1,1 +1,1 @@
-Follow the established visual revision strategy and the instructions below. Modify the supplied base script; module replacement and restructuring are allowed. An intentional unchanged revision is valid.
+Follow the visual revision strategy (supplied in this prompt or earlier in this session) and the instructions below. Modify the supplied base script; module replacement and restructuring are allowed. An intentional unchanged revision is valid.

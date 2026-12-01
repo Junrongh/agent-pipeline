@@ -153,20 +153,23 @@ class JudgedLoop(unittest.TestCase):
             self.assertEqual(requests[-1]['feedback']['source_build'], '001')
             self.assertEqual(requests[-1]['feedback']['review']['status'], 'unavailable')
             colour = requests[-1]['feedback']['color_metrics']
-            self.assertEqual(colour['status'], 'ok')
+            self.assertNotIn('status', colour)
+            self.assertNotIn('build', colour)
+            self.assertNotIn('round', colour)
             self.assertEqual([r['sigma_px'] for r in colour['texture']['scales']], [1, 4, 16])
             self.assertEqual(colour['texture']['versus_previous']['build'], '001')
             self.assertEqual(colour['versus_previous']['build'], '001')
             archived_colour = read(attempt / 'builds/002/color-metrics.json')
+            self.assertEqual(archived_colour['status'], 'ok')
+            self.assertEqual(archived_colour['build'], '002')
             self.assertEqual(archived_colour, rounds['rounds'][1]['color_metrics'])
             for key in ('interpretation', 'version', 'reference_sha256', 'render_sha256'):
                 self.assertIn(key, archived_colour)
                 self.assertNotIn(key, colour)
-            self.assertEqual(colour, {key: value for key, value in archived_colour.items()
-                                     if key not in ('interpretation', 'version', 'reference_sha256',
-                                                    'render_sha256', 'texture')}
-                             | {'texture': {key: value for key, value in archived_colour['texture'].items()
-                                            if key not in ('interpretation', 'version')}})
+            for key, value in archived_colour['values'].items():
+                self.assertEqual(colour['values'][key], float(format(value, '.4g')))
+            for key, value in archived_colour['versus_previous']['delta'].items():
+                self.assertEqual(colour['versus_previous']['delta'][key], float(format(value, '.4g')))
             self.assertEqual([x['id'] for x in requests[-1]['expected']], ['r0-e1'])
             self.assertEqual(len(judge_sessions), 4)
             self.assertEqual(len(set(cwd for cwd, _ in judge_sessions)), len(judge_sessions))

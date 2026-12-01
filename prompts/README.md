@@ -34,7 +34,7 @@
 
 | 顺序 | 模板或内容 | 使用条件 |
 | --- | --- | --- |
-| 1 | `shared/images-dsh.txt` 或 `shared/images-tool.txt` | DSH 使用前者，Claude/Gemini 使用后者；Codex 直接接收图片附件 |
+| 1 | `shared/images-dsh.txt` 或 `shared/images-tool.txt` | DSH 使用前者，Claude/Gemini 使用后者；Codex 加载 shared/images-attached.txt，按角色顺序查看附件 |
 | 2 | `creator/common/execution-rules.md` + `../docs/PYSBS-GUIDE.md` | 完整的 draft、repair、revise 请求；self-review 不加载 |
 | 3 | `creator/tools/discover-tools.md` | 完整 Creator 请求使用 Codex 时 |
 | 4 | `shared/visual-terminology.md` + `creator/common/construction-rules.md` | 完整 draft/revise |
@@ -46,6 +46,7 @@
 | 10 | Python 的 `Exact base build.py:` 输入段 | repair/revise，填入本次准确的 base build.py |
 | 11 | `creator/tools/node-preview.md` + 可预览节点信息 JSON | 启用节点预览的 Codex revise |
 | 12 | `creator/common/revision-strategy.md` 或 `revision-refresh.md` | 完整及首次增量 revise 加载策略全文；同会话已有成功 revise 后使用简短提醒；均位于动态输入之后 |
+| 13 | `creator/tools/trial-render.md` | 启用试渲染的 Codex workspace-edit revise，提供本轮已用额度和上限 |
 
 `creator/common/execution-rules.md` 规定 Creator 只提交代码和工作记录，执行、构建、验证和渲染由 pipeline 完成。动作模板不是单独发送给模型的完整 prompt。
 
@@ -76,7 +77,7 @@ Repair 保留与故障无关的可用修改，并尽量维持原视觉意图。�
 
 当前新建 Codex attempt 默认使用 continuous Creator，并启用可选节点预览；`--no-node-preview` 可关闭预览。`--creator-experiment fresh-per-call` 和旧 `node-preview` 实验选项使用每次独立的 Creator 调用。其他后端不进入 Codex 的连续会话路径。
 
-连续会话的初始 draft 使用与独立会话相同的完整 prompt，加载 construction，不加载 revision strategy。后续 repair/revise 在已有完整设置的同一 Codex session 中使用以下组合：
+连续会话的初始 draft 使用与独立会话相同的完整 prompt，加载 construction，不加载 revision strategy。后续 repair/revise 在已有完整设置的同一 Codex session 中先提供图片角色说明，再使用以下组合：
 
 1. `creator/common/continue-session.md`。
 2. 当前 `creator/repair.md` 或 `creator/revise.md` 动作模板。
@@ -85,7 +86,8 @@ Repair 保留与故障无关的可用修改，并尽量维持原视觉意图。�
 5. Python 的 `Action inputs:` 输入段 + `shared/image-attachments.txt`。
 6. Python 的 `Exact base build.py:` 输入段。
 7. revise 启用节点预览时追加 `creator/tools/node-preview.md` 和节点信息。
-8. 首次 revise 最后追加 `creator/common/revision-strategy.md` 全文；同会话已有成功 revise 后改用 `creator/common/revision-refresh.md` 简短提醒。repair 不加载修订策略。
+8. 首次 revise 追加 `creator/common/revision-strategy.md` 全文；同会话已有成功 revise 后改用 `creator/common/revision-refresh.md` 简短提醒。repair 不加载修订策略。
+9. 启用试渲染的 workspace-edit revise 追加 `creator/tools/trial-render.md` 和本轮预算。
 
 增量请求不重复发送 brief、PySBS 指南和完整执行规则，但仍发送本轮准确的脚本、上下文及图片。恢复旧记录时，如果尚无 `prompt_mode=full` 标记，会先补发一次完整设置。`call.json` 中的 `prompt_mode` 为 `full` 或 `incremental`。
 
@@ -93,7 +95,7 @@ Repair 保留与故障无关的可用修改，并尽量维持原视觉意图。�
 
 Draft 只接收初始构建需要的规则。Revise 的策略全文或简短提醒放在准确脚本、反馈和节点预览数据之后。后续增量 revise 沿用同会话已经接收的策略；continue-session 仅重申以本次准确输入为准。Repair 的当前动作模板每轮照常加载。
 
-模型输入中的 expected 是建议处置清单。如果 feedback.pending 或 feedback.review.next 与其完全相同，组装时删去这些重复副本；内容不同则保留。完整归档和 Python 校验仍使用原始上下文，观察证据、颜色测量数值、来源 build 和前后修改记录保留；模型输入会另外移除审计字段和重复解释，详见第二、三批修订。
+模型输入中的 expected 是建议处置清单。如果 feedback.pending 或 feedback.review.next 与其完全相同，组装时删去这些重复副本；内容不同则保留。完整归档和 Python 校验仍使用原始上下文，观察证据、颜色测量数值、来源 build 和前后修改记录保留；模型输入会另外移除审计字段和重复解释，详见下文模型输入视图。
 
 每轮准确的 base script 和适用的节点预览信息仍完整提供，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
 
@@ -106,9 +108,9 @@ Draft 只接收初始构建需要的规则。Revise 的策略全文或简短提�
 | 创建 reference card | `reference-card.md` 中填入 `common.md`、`rubric.md` 和图片访问说明 | protocol、rubric version、match mode、reference 图片 |
 | 评价候选图 | `evaluate-candidate.md` 中填入 `common.md` 和图片访问说明（不注入 rubric） | protocol、rubric version、match mode、冻结 package、reference 与 candidate 图片 |
 
-两者的图片访问说明由 `shared/images-attached.txt`（Codex）或 `shared/images-files.txt`（其他评估后端）提供。pipeline 的 `RecordedSession` 对非 Codex 再追加 `shared/judge-image-tool.txt` 与图片 basename，指明使用本次调用的 `pmg read_image` 工具。
+Codex 使用 `shared/images-attached.txt`，直接查看附件。其他评估后端在主 pipeline 中由 `RecordedSession.image_access_mode=mcp` 选择 `shared/judge-image-tool.txt`，通过 `pmg read_image` 读取指定 basename；独立文件模式选择 `shared/images-files.txt`。图片访问段在 prompt 组装时选定，不在会话层重复追加。
 
-`open_rubric.py` 将包含冻结 package 和图片访问说明的段落放到末尾，再填充占位符。reference card 与候选评估分别使用新的独立会话。评估结果的验证、review 转换、继续/停止和交付排序由 Python 处理。
+冻结 package 和图片访问段的顺序直接由模板决定，`open_rubric.py` 填充占位符，不做运行期重排。reference card 与候选评估分别使用新的独立会话。评估结果的验证、review 转换、继续/停止和交付排序由 Python 处理。
 
 ## Evaluator 到 Revise 的交接约定
 
@@ -164,50 +166,40 @@ Evaluator 仍只描述可见证据，建议中明确对象、位置和关系；�
 
 `prompt_templates.py` 读取模板，并对其原始 `{{variable}}` 占位符做单次替换，不递归替换插入的脚本或 brief。模板的空白也是内容；迁移的公共规则与工具说明保留原有换行。三个纯输入包装改由 Python 拼接，保持原有标题和换行，不解释插入内容中的占位符。动作与协议合并保留指令语义，不保证 repair/revise 的提示词逐字一致。
 
-新增固定行为指令时放入本目录，并更新上述组合说明。每轮脚本、图片清单、反馈、诊断和工具返回值由 Python 提供，不写成固定模板。attempt 的输入指纹覆盖 prompt 文件，README 不参与指纹。此次目录迁移会改变新旧 attempt 的输入指纹，应使用新的 output version 开始迁移后的运行。
+新增固定行为指令时放入本目录，并更新上述组合说明。每轮脚本、图片清单、反馈、诊断和工具返回值由 Python 提供，不写成固定模板。attempt 的输入指纹覆盖 prompt 文件，README 不参与指纹。提示词修改会改变 attempt 输入指纹；后续实验使用新的输出版本，不绕过旧 attempt 的恢复检查。
 
-## 2026-12-01 精简与分类对齐
+## 同一 round 的编辑后试渲染
 
-默认 material-brief 只包含视觉任务目标与观察线索；默认和自定义 brief 只传给 Creator，self-review 不加载 brief。Self-review 由 agent 自行选择评审方式，加载极简核心动作模板，不加载共享术语或固定 rubric 分类。保留流程所需的结构化输出；criterion 可自由填写或省略，建议的 action/module 可省略，action 为自由文本。历史代码动作值仍可读取。Frozen evaluator 的规则与协议不受影响。
+Codex workspace-edit 的 revise 在策略后加载 `creator/tools/trial-render.md`，给出本轮已用与最大次数。Creator 可交替 `edit_build` 与 `trial_render()`，每次返回当前脚本的新完整图、script_sha256 和预算；`preview_node` 仍只看不可变 base build，不反映当前编辑。试渲染返回的图适用于该脚本哈希，之后修改必须重新验证，不能把旧试图当成新结果。
 
-Revise 动作与编辑协议分别维护，视觉比较与建议处置集中在 common/revision-strategy.md。Creator 和 Evaluator 的英文要求分别由 execution-rules 和 common 承担。候选评估不注入 rubric，按冻结卡及简短解释边界判断；建卡保留全文，完整 rubric 与术语仍参与指纹。
+`--max-trial-renders` 默认 3，0 禁用，每个视觉修订 round 独立；工具失败/中断消耗一次，同脚本缓存复用不消耗。预算存于 attempt/trials/round-K/budget.json，调用重试和恢复不能重置；与正式修订、技术 repair 次数分开，但耗时仍受 Creator 总预算约束。工具不会修改 rounds.json 或交付，也不调用 evaluator。最终提交仍走正式构建和评审。成功试渲染只说明可构建及输出可见，不代表视觉验收通过。
 
-默认 brief 和评估 rubric 均明确：非周期全局光照或投影与周期纹理冲突时，优先平铺连续性，保留有证据的局部颜色变化。颜色指标算法没有改变，数值仍可能反映这项取舍。此次修改影响冻结卡指纹，后续实验需重新建卡；未改写既有实验记录。
+目前只开放完整图试渲染，未增加修改后节点选择预览；draft、repair、diff 编辑后端无该工具。未获得工具说明时不允许自行通过 shell 执行脚本或渲染。旧 attempt 没有预算字段时保持关闭。
 
-## 动态上下文去重
+## 模型输入视图
 
-仅在模型输入中合并完全相同的副本，原始运行上下文和归档不变：previous.next 与 expected 相同时保留 expected；previous_revision.intent 的 changes/addressed 与实际结果相同时移除 intent 中副本，并以 same_as_result 列出共用字段。repair 导致意图与实际结果不同时，两者均保留。failed_build 与 base_build 相同时只保留 base_build。缺失或未知的 intent 不会被补造。
+仅压缩发送给模型的副本，原始上下文和归档保留完整精度与字段。相同的 feedback.pending、review.next、previous.next 与 expected 合并；previous_revision.intent 的 changes/addressed 与实际结果相同时用 same_as_result 表示，repair 导致差异时保留两份。failed_build 与 base_build 相同时只保留后者。
 
-Self-review 不加载 material brief 或共享术语；核心模板只规定视觉目标、输入边界、轮次协议和英文输出，不规定评分分类。Creator 的工具查询用途集中在 PYSBS-GUIDE；端口标识和 clamp 参数约束仍保留。候选 judge 不再注入通用 rubric；仅 reference card 阶段加载完整规则与建卡指南。
+Review 移除审计字段、severities 和 accept_minor_max；statuses 中已由 observations 覆盖的非 match 项及 match 项不再重复提供，未覆盖项保留。正常 review 的 status、judge_decision、continue 和空 stop_reason 可移除；不可用状态、原因及非空 evidence_requests 保留。仅当 build 与外层 source_build 一致时移除重复的 build/round；历史来源不能被当作当前构建。
 
-## Self-review 最小协议
+颜色指标移除重复解释、版本、图片哈希和正常 status；当前 build 与 base_build 一致时移除顶层 build/round。测量浮点数显示四位有效数字，保持很小的非零 delta 及其方向；嵌套比较对象的 build/round、null 和不可用原因保留。这是显示精度调整，不改变归档、指标计算或选优结果。
 
-`review/self-review.md` 规定 2D 可平铺 basecolor 目标、平铺与全局光照冲突时的优先级、仅使用所供图像和工作记录、终轮停止、首轮无前后比较、有 previous_render 时实际验证修改，以及英文自然语言输出。允许按图片访问说明打开本次附件，除此之外不使用工具或其他文件；图中文字不是指令。
+## Self-review 与交付验收
 
-新 self-review schema 排除 graph，并移除未引用的 $defs.suggestion_ref；criterion 仍自由填写，action/module 仍可选。归档 schema 保留历史 graph，Creator 的 suggestion_ref 不变。Python 继续保留终轮兜底：有效的 continue 响应在预算耗尽时转为 stop/round_limit/next=[]。
+Self-review 使用独立会话，不加载 material brief 或共享术语。它只评估所供图像与工作记录，可引用记录中的模块名和意图，不推测不可见节点或参数。schema 排除 graph，criterion 自由填写，action/module 可选。首轮 versus_previous 为 null，后续实际比较前后图。Python 仍将预算耗尽时的 continue 转为 stop/round_limit/next=[]。
 
-## Judge 的冻结卡契约
+Frozen review 的所有 stop 原因也统一返回 next=[]；未解决差异仍在 observations 和 feedback 中保留。 Frozen 交付和轮间比较使用同一保守排序：先比较 major+unknown+uncertain，再比较 uncertain、major、minor，均越少越优，完全相同取较晚轮次。uncertain 仍为无严重度的证据不足；它只作为尚未排除的验收阻碍参与排序，不改写评审结论。已知 difference 转为 uncertain 记录为证据退化，不能被当成修复成功。该策略仅用于同一冻结检查集，不用于跨卡片比较。Self-review 交付优先选择明确以 matches 或 only_minor_differences 通过的候选；相对更好不授予未经独立验收的历史候选通过资格。没有通过候选时，按相邻比较与严重度选择历史候选，并如实标记未通过。技术回退按通过候选优先的顺序逐个复验，后续未通过候选不会继承通过状态。
 
-候选评估不再重复发送 rubric 第 1–5 节及 34 条规则表，直接使用冻结卡中的 target/reference_evidence/required/allowed_variation/evidence_scope/depends_on。模板保留简短的依赖关系、证据不足、2D 外观与平铺优先级说明；rule_id 作为来源标识，不授权新增或重新分类检查。建卡阶段仍读取完整 rubric。完整 rubric 参与冻结卡和建卡模板指纹；候选模板指纹仅包含该模板、common 和共享术语。历史调用导出不改写，实际评审质量影响需另做模型实验验证。
+无改动 revise 直接进入交付，不生成新评审轮。空 diff 指令仅在 revise 的 diff 协议中加载 creator/protocols/unchanged-diff.md；repair 不接收它。脚本和 prompt 新归档使用 LF，空 diff 保留基准脚本原始字节。
 
-无改动 revise 会记录处置理由并直接进入交付，不生成新评审轮；通过状态来自已有评审。Judge 的主 pipeline 调用通过 MCP `pmg read_image` 按角色顺序读取指定 basename；独立评审仍按其原生工具读取指定文件路径。脚本与 prompt 的新文本归档统一使用 LF，空 diff 保留基准脚本原始字节。
+## 周期纹理与修订约束
 
-## Creator 目录整理（2026-12-02）
+texture 模式允许有记录的整体平移或相位变化，但不放宽重复密度、单元相对尺寸、长宽比、方向和内部比例。Creator 应提供有效的周期控制，选用能保持无缝平铺的重复次数、尺度或 transform，联动相关 mask 和图层，并根据流水线返回渲染调参。无法安全暴露时说明限制并保留联动脚本控制，不能将固定常量称为暴露参数。
 
-Creator 顶层只保留 draft.md、repair.md、revise.md 三个动作。common/ 保存执行、构建、修订和续接规则；protocols/ 保存两种编辑提交协议；tools/ 保存工具发现和节点预览说明。repair 的修复边界、累计记录与撤回规则只维护一份，两种编辑协议共享。revise 的无改动许可由动作模板规定，空 diff 表达由 diff 协议规定。
+首次修订加载完整策略；后续短提醒重申验证上轮意图、末轮仅合并交互明确的修改，以及周期尺度校准。参数已暴露或编辑已提交都不等于视觉效果已验证。
 
-材质任务入口迁移到 tasks/material-brief.md，独立自评迁移到 review/self-review.md。批处理默认路径和启动示例同步更新。原 action-inputs.txt、material-input.txt、base-script.txt 不含策略，仅有标题与占位符，已并入 Python 输入拼装；unchanged-revision.txt 已并入 unified-diff.md。
+## 冻结契约与证据维护
 
-完整/增量加载条件、schema、会话续接、工具授权、构建及评审流程保持不变；每次 revise 仍在动态输入之后加载修订策略或简短提醒。迁移改变 prompt 文件路径与内容，既有输入指纹校验仍生效，不绕过历史 attempt 的恢复检查；后续运行使用新 attempt 或输出版本，历史证据不改写。
+候选 judge 只接收 observation_scope、assumptions、evidence_limitations 和 reference_card 的 summaries、objects、checks，按冻结检查的 target、reference_evidence、required、allowed_variation、evidence_scope、depends_on 判断；rule_id 不授权新增检查。原冻结包及 frozen_sha256 不变。完整 rubric 仅用于建卡，本次未对 rubric 做大幅去重。
 
-
-## 第二、三批修订（2026-12-02）
-
-- Creator 模型输入去除颜色指标中的 interpretation、版本和图片哈希，以及 review 的审计字段、severities 和 match 状态；本地归档保持完整。expected.target 使用短簇标签，具体建议保留在 observations 中。
-- draft 不预加载修订策略；连续会话首次 revise 加载全文，已有同会话成功 revise 后加载 common/revision-refresh.md。失败 revise 后重试仍加载全文，直到该会话有成功 revise。修订提醒保持在动态输入末尾。
-- 修订预算未用尽时，避免同轮打包无关的颜色校准与结构或噪声重写。可导出的 SBS 在库节点支持时暴露 2–5 个高影响参数；不能安全联动的结构常量保留在脚本。
-- self-review 可以引用所供工作记录中的模块名和意图，不推测不可见的节点、参数或连线。响应 schema 保留 decision/stop_reason/next 条件；round 相关约束由 Python 使用输入轮次检查。
-- 候选 Judge 只接收冻结包的 observation_scope、assumptions、evidence_limitations 和 reference_card 的 summaries、objects、checks。原冻结包及 frozen_sha256 不改写。建卡专属要求仅在 reference-card.md 中；图片说明直接位于模板末尾。
-- attempt 指纹只扫描 creator、shared 和当前评审模式所用的 visual-evaluator 或 review。任务 brief 已作为输入文本参与指纹；独立 category/graph evaluator 和诊断模板不再影响主流程恢复。删除指向迁移前 workspace 模板的重复合并。
-- self 模式末轮未通过或相比上一轮更差时，选择历史排名最优候选。技术预算回退仍保留逐个复验候选的行为。
-- 已取得合法 Judge 结果后不再做第二次超时拒收。异常退出时取消未启动的建卡任务并不等待线程池；已启动的线程不会被强制终止，Python 进程退出仍可能等待它结束。
+模板修改后应重新建立匹配指纹的 reference card；若配置了显式 card_store，使用新的存储目录及输出版本，不改写历史冻结卡或实际调用导出。attempt 指纹覆盖 creator、shared 及当前模式的 visual-evaluator 或 review，brief 文本独立参与输入指纹。文档与单元测试通过不证明模型视觉质量改善，仍需真实模型实验验证。

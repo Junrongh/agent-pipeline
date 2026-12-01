@@ -1,6 +1,6 @@
 # pysbs quick reference
 
-This reference covers pysbs 2021.2.2 as shipped with the SAT. The examples have been compiled and rendered with the local Designer. Look up unfamiliar SDK methods and parameter signatures with `query_pysbs_docs(query)` before using them, including APIs for exposing graph parameters. Search short symbols or related words when a tentative method name has no documented match. Installed library discovery and parameter checks are covered in Library nodes below.
+This reference covers pysbs 2021.2.2 as shipped with the SAT. The examples have been compiled and rendered with the local Designer. Look up unfamiliar SDK methods and parameter signatures with `pmg query_pysbs_docs(query)` before using them, including APIs for exposing graph parameters. Search short symbols or related words when a tentative method name has no documented match. Installed library discovery and parameter checks are covered in Library nodes below.
 
 ## build.py skeleton
 
@@ -85,7 +85,7 @@ Notes:
 
 > **Hard constraint — clamped parameter ranges:** The pipeline validates library-instance parameters against the installed library graph's slider bounds and fails the `parameters` step before compilation if a value is outside `[min, max]` when `clamp=True` (for example, `noise_bnw_spots_1` clamps `scale` to `[1, 8]`; `scale=16` fails). Always call `describe_library(name)` to verify parameter ranges before introducing a new library node, setting a previously unqueried parameter, or raising a `scale` parameter during `revise`. Keep values within the reported clamped bounds; do not infer limits from another noise node or wait for `repair` to discover them. Unclamped slider bounds are not hard limits.
 
-`describe_library` reports slider `min`, `max`, and `clamp` alongside parameter types and defaults. These are available through the documented PySBS `SBSParamInput.getMinValue()`, `getMaxValue()`, and `getClamp()` methods (inspectable via `query_pysbs_docs("SBSParamInput")`). A missing bound (`None`) is not a verified numeric limit.
+`describe_library` reports slider `min`, `max`, and `clamp` alongside parameter types and defaults. These are available through the documented PySBS `SBSParamInput.getMinValue()`, `getMaxValue()`, and `getClamp()` methods (inspectable via `pmg query_pysbs_docs("SBSParamInput")`). A missing bound (`None`) is not a verified numeric limit.
 
 A library package and its graph are not always named the same; for example the graph in `pattern_brick_1.sbs` is `brick_1`. Do not guess names or parameters. Call these MCP tools through the agent tool interface; these examples are not Python code for `build.py` or shell commands:
 
@@ -108,9 +108,9 @@ Common packages confirmed to exist (426 in total; 63 `noise_*`, 26 `pattern_*`):
 - Keep colour content, grayscale masks and alpha coverage distinct. Convert grayscale to colour when it supplies colour content; connect coverage signals to mask or opacity inputs.
 - During `revise`, inspect the pipeline render or, when available, use `pmg preview_node(output_id)` on selected BLEND inputs and outputs to locate where the image becomes black. Previews show the supplied base build, not edits from the current call. Without previews, use the supplied render and diagnostics; do not run an independent compile or render.
 - When one scalar field can represent the appearance, combining grayscale masks before a gradient map is an optional fallback. Independent colour layers and alpha compositing remain valid; preserve distinct appearance and coverage controls where needed.
-- Assess submitted changes only after the pipeline returns the next render.
+- Assess changes only from a returned render of that exact script: use pmg trial_render() when explicitly available, otherwise wait for the next pipeline render.
 
 ## Library pattern sizing
 
 - `pattern_checker_1/checker_1`: for N checks per axis, set `Tiling = N / 2`; verify the visible count from the pipeline render during `revise`.
-- `pattern_shape/shape`: `Tiling = N` gives one centred square per cell, but `Size` does not map linearly to its share of the cell width. During `revise`, calibrate from the pipeline render or, when available, `pmg preview_node(output_id)` for the supplied base build. Submit adjustments and assess their effect after the pipeline returns the next render.
+- `pattern_shape/shape`: `Tiling = N` gives one centred square per cell, but `Size` does not map linearly to its share of the cell width. During `revise`, calibrate from the pipeline render or, when available, `pmg preview_node(output_id)` for the supplied base build. Verify adjustments with pmg trial_render() when explicitly available, otherwise submit and assess the next pipeline render.

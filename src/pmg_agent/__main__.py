@@ -38,6 +38,9 @@ def main():
     task.add_argument('--no-node-preview', action='store_true',
                       help='disable optional intermediate node previews during Codex revisions')
     task.add_argument('--max-repairs', type=int, default=6, help='total technical repairs per attempt')
+    task.add_argument('--max-trial-renders', type=int, choices=range(0, 21), default=None, metavar='0-20',
+                      help='edited-script trial renders per revision round (default 3; 0 disables); '
+                           'available for Codex workspace-edit revisions')
     task.add_argument('--max-calls', type=int, default=30, help='creator and self-review calls per attempt')
     task.add_argument('--call-retries', type=int, default=1, help='extra attempts for an invalid or failed model response')
     task.add_argument('--no-attempt-limit', action='store_true',

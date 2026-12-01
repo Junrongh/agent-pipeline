@@ -11,6 +11,37 @@ from pmg_agent.sbs import docs
 
 
 class ModelCallTests(unittest.TestCase):
+    def test_workspace_revision_trials_are_scoped_and_final_edits_are_not_misreported(self):
+        base = self.root / 'base.py'
+        base.write_text('before\n')
+        self.result.pop('script')
+        self.args['config'].update(_edit_protocol='workspace_edit', _max_trial_renders=2,
+                                   _creator_experiment='continuous')
+        self.args['context'].update(round=1, stem='tile')
+        self.args['call_dir'] = self.root / 'attempt/calls/0001-revise'
+        from pmg_agent.pipeline.state import write
+        write(self.root / 'attempt/calls/0000-draft/call.json', {
+            'role': 'creator', 'action': 'draft', 'status': 'ok', 'session_id': 'test-1', 'prompt_mode': 'full'})
+
+        def launch(agent, config, prompt, images, directory, timeout, out, err, **options):
+            self.assertEqual(config['_trial_render']['directory'], str(self.root / 'attempt/trials/round-1'))
+            self.assertIn('0 of 2 trial slots', prompt)
+            from pmg_agent.pipeline.state import write
+            trial_dir = Path(config['_trial_render']['directory'])
+            script = directory / 'build.py'
+            write(trial_dir / 'budget.json', {'limit': 2, 'trials': [
+                {'trial': '001', 'status': 'passed', 'script_sha256': hashlib.sha256(script.read_bytes()).hexdigest()}]})
+            # An edit after the trial must invalidate a claim that the final script was rendered.
+            catalog.query({'catalog': True, 'images': {}, 'edit_build': str(script)},
+                          'edit_build', {'old_text': 'before', 'new_text': 'after'})
+            return self.mock_cli(agent, config, prompt, images, directory, timeout, out, err, **options)
+
+        with patch.object(calls, 'launch_session', launch):
+            calls.run_agent_call('revise', base_script=base, render=self.reference, **self.args)
+        meta = json.loads((self.args['call_dir'] / 'call.json').read_text())['trial_render']
+        self.assertEqual(meta['used_at_end'], 1)
+        self.assertIsNone(meta['matching_trial'])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -221,7 +252,7 @@ class ModelCallTests(unittest.TestCase):
         with patch.object(calls, 'launch_session', self.mock_cli):
             result = calls.run_agent_call('draft', **self.args)
         self.assertEqual(self.prompt, calls.preview_draft(
-            'codex', self.args['brief'], self.reference, self.args['context'], continuous=True))
+            'codex', self.args['brief'], self.reference, self.args['context']))
         self.assertNotIn('## Visual revision strategy', self.prompt)
         draft_prompt = self.prompt
         base = Path(result['script'])

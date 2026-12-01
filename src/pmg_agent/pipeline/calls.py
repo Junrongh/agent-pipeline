@@ -47,6 +47,8 @@ def launch_session(agent, config, prompt, images, directory, timeout, stdout, st
         settings['preview_package'] = config['_preview_package']
     if config.get('_workspace_edit') and catalog:
         settings['edit_build'] = str(directory / 'build.py')
+        if config.get('_trial_render'):
+            settings['trial_render'] = config['_trial_render']
     _json(settings_path, settings)
     server_config = {'command': sys.executable, 'args': ['-I', server, str(settings_path)]}
     kwargs = dict(cwd=directory, stdout=stdout, stderr=stderr)
@@ -69,6 +71,8 @@ def launch_session(agent, config, prompt, images, directory, timeout, stdout, st
             enabled = (*CREATOR_TOOLS, 'preview_node') if settings.get('preview_package') else CREATOR_TOOLS
             if settings.get('edit_build'):
                 enabled = (*enabled, 'edit_build')
+            if settings.get('trial_render'):
+                enabled = (*enabled, 'trial_render')
             arguments += ['-c', f'mcp_servers.pmg.enabled_tools={json.dumps(enabled)}']
             for name in enabled:
                 arguments += ['-c', f'mcp_servers.pmg.tools.{name}.approval_mode="approve"']
@@ -128,6 +132,17 @@ def _schema(action, *, legacy_script=False, workspace=False):
     return schema
 
 
+def _compact_measurements(value):
+    """Bound display precision without rounding small nonzero deltas to zero."""
+    if isinstance(value, float):
+        return float(format(value, '.4g'))
+    if isinstance(value, dict):
+        return {key: _compact_measurements(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_compact_measurements(item) for item in value]
+    return value
+
+
 def _prompt_context(context):
     """Remove identical context copies from model input, leaving archived state intact."""
     result = copy.deepcopy(context)
@@ -140,15 +155,39 @@ def _prompt_context(context):
             if isinstance(metrics.get('texture'), dict):
                 for key in ('interpretation', 'version'):
                     metrics['texture'].pop(key, None)
+            if metrics.get('status') == 'ok':
+                metrics.pop('status')
+            if metrics.get('build') == context.get('base_build') and metrics.get('build') is not None:
+                metrics.pop('build')
+                metrics.pop('round', None)
+            feedback['color_metrics'] = _compact_measurements(metrics)
         if 'expected' in context and feedback.get('pending') == context['expected']:
             feedback.pop('pending', None)
         if isinstance(feedback.get('review'), dict):
             review = feedback['review'] = dict(feedback['review'])
             for key in ('source', 'judge_agent', 'judge_model', 'rubric_version',
-                        'library_version', 'protocol_version', 'feedback_sha256', 'severities'):
+                        'library_version', 'protocol_version', 'feedback_sha256', 'severities',
+                        'accept_minor_max'):
                 review.pop(key, None)
-            if isinstance(review.get('statuses'), dict):
-                review['statuses'] = {k: v for k, v in review['statuses'].items() if v != 'match'}
+            if isinstance(review.get('statuses'), dict) and isinstance(review.get('observations'), list):
+                covered = {item.get('criterion') for item in review['observations'] if isinstance(item, dict)}
+                remaining = {k: v for k, v in review['statuses'].items() if v != 'match' and k not in covered}
+                if remaining:
+                    review['statuses'] = remaining
+                else:
+                    review.pop('statuses')
+            if review.get('status') == 'ok':
+                review.pop('status')
+                review.pop('judge_decision', None)
+                if review.get('decision') == 'continue':
+                    review.pop('decision')
+                    if review.get('stop_reason') is None:
+                        review.pop('stop_reason', None)
+            if review.get('evidence_requests') == []:
+                review.pop('evidence_requests')
+            if review.get('build') == feedback.get('source_build') and review.get('build') is not None:
+                review.pop('build')
+                review.pop('round', None)
             if 'expected' in context and review.get('next') == context['expected']:
                 review.pop('next', None)
     if isinstance(context.get('previous'), dict):
@@ -171,7 +210,7 @@ def _prompt_context(context):
 
 
 def _prompt(action, agent, brief, names, context, base, *, workspace=False, incremental=False,
-            preview_ports=None, first_revise=True):
+            preview_ports=None, first_revise=True, trial_budget=None):
     if incremental and (agent != 'codex' or action not in ('repair', 'revise')):
         raise ValueError('incremental prompts require a resumed Codex repair or revision')
     prompts = []
@@ -179,6 +218,9 @@ def _prompt(action, agent, brief, names, context, base, *, workspace=False, incr
         prompts.append(read_prompt('shared/images-dsh.txt'))
     elif agent != 'codex':
         prompts.append(read_prompt('shared/images-tool.txt'))
+    else:
+        order = '; '.join(f'image {i}: {role}' for i, (role, _) in enumerate(names, 1))
+        prompts.append(render_prompt('shared/images-attached.txt', order=order))
     if incremental:
         prompts.append(read_prompt('creator/common/continue-session.md'))
     elif action != 'self-review':
@@ -194,6 +236,8 @@ def _prompt(action, agent, brief, names, context, base, *, workspace=False, incr
     if action in ('revise', 'repair'):
         protocol = 'workspace-edit' if workspace else 'unified-diff'
         prompts.append(read_prompt(f'creator/protocols/{protocol}.md'))
+        if action == 'revise' and not workspace:
+            prompts.append(read_prompt('creator/protocols/unchanged-diff.md'))
     prompts.append(render_prompt('shared/output-schema.txt', schema=json.dumps(_schema(action, workspace=workspace), ensure_ascii=False)))
     if not incremental and action != 'self-review':
         prompts.append(f'Material brief:\n{brief}\n')
@@ -208,10 +252,13 @@ def _prompt(action, agent, brief, names, context, base, *, workspace=False, incr
         # Refresh the current action's constraints after every large dynamic input.
         strategy = 'revision-refresh' if incremental and not first_revise else 'revision-strategy'
         prompts.append(read_prompt(f'creator/common/{strategy}.md').strip())
+    if trial_budget is not None:
+        prompts.append(render_prompt('creator/tools/trial-render.md',
+                                     limit=trial_budget['limit'], used=trial_budget['used']))
     return '\n\n'.join(prompts)
 
 
-def preview_draft(agent, brief, reference, context, *, continuous=False):
+def preview_draft(agent, brief, reference, context):
     """Both session strategies use the same task-scoped draft setup."""
     return _prompt('draft', agent, brief, [('reference', 'reference' + Path(reference).suffix.lower())], context, None)
 
@@ -348,7 +395,7 @@ def _native_result(action, agent, rows, context, metadata, directory, clean):
             patch = result['diff']
             (directory / 'build.diff').write_text(patch, encoding='utf-8', newline='')
             result['diff'] = 'build.diff'
-            base = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n').replace('\r\n', '\n')
+            base = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
             corrections = []
             result['script'] = apply_script_diff(base, patch, corrections) if patch else base
             if corrections:
@@ -513,6 +560,19 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
                 raise ValueError('continuous creator needs its draft session')
         metadata['prompt_mode'] = 'incremental' if incremental else 'full'
         available_ports = None
+        trial_budget = None
+        trial_limit = config.get('_max_trial_renders', 0)
+        if action == 'revise' and agent == 'codex' and workspace and trial_limit > 0:
+            number = context.get('round')
+            if type(number) is not int or number < 1:
+                raise ValueError('Trial renders require a positive revision round')
+            trial_dir = call_dir.parent.parent / 'trials' / f'round-{number}'
+            budget_file = trial_dir / 'budget.json'
+            used = len(json.loads(budget_file.read_text(encoding='utf-8'))['trials']) if budget_file.exists() else 0
+            config = {**config, '_trial_render': {'directory': str(trial_dir),
+                                                 'stem': context['stem'], 'limit': trial_limit}}
+            trial_budget = {'limit': trial_limit, 'used': used}
+            metadata['trial_render'] = {**config['_trial_render'], 'used_at_start': used}
         if config.get('_node_preview') and agent == 'codex' and action == 'revise':
             from .node_preview import ports
             package, = Path(base_script).parent.glob('*.sbs')
@@ -522,7 +582,8 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
                                         'package_sha256': hashlib.sha256(package.read_bytes()).hexdigest(),
                                         'output_ids': list(available_ports)}
         prompt = _prompt(action, agent, brief, names, context, base, workspace=workspace,
-                         incremental=incremental, preview_ports=available_ports, first_revise=first_revise)
+                         incremental=incremental, preview_ports=available_ports, first_revise=first_revise,
+                         trial_budget=trial_budget)
         (call_dir / 'prompt.txt').write_text(clean(prompt), encoding='utf-8', newline='\n')
         _json(call_dir / 'call.json', metadata)
         with events_path.open('w', encoding='utf-8') as out, stderr_path.open('w', encoding='utf-8') as err:
@@ -536,6 +597,14 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
         if metadata['exit_code'] != 0:
             raise RuntimeError(f'{agent} exited with code {metadata["exit_code"]}; see stderr.log')
         result = _native_result(action, agent, rows, context, metadata, call_dir, clean)
+        if metadata.get('trial_render'):
+            ledger = Path(metadata['trial_render']['directory']) / 'budget.json'
+            trials = json.loads(ledger.read_text(encoding='utf-8'))['trials'] if ledger.exists() else []
+            submitted_hash = hashlib.sha256((call_dir / 'build.py').read_bytes()).hexdigest()
+            matched = next((t for t in reversed(trials)
+                            if t['script_sha256'] == submitted_hash and t['status'] == 'passed'), None)
+            metadata['trial_render'].update(used_at_end=len(trials), submitted_script_sha256=submitted_hash,
+                                            matching_trial=matched['trial'] if matched else None)
         metadata['status'] = 'ok'
         return {**result, **({'script': str(call_dir / 'build.py')} if action != 'self-review' else {})}
     except BaseException as error:

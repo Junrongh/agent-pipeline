@@ -13,6 +13,47 @@ from pmg_agent.evaluator import open_rubric
 
 
 class PromptTemplateTests(unittest.TestCase):
+    def test_compaction_preserves_failures_sources_and_small_deltas(self):
+        context = {'base_build': '003', 'feedback': {'source_build': '001',
+            'review': {'status': 'unavailable', 'reason': 'timeout', 'build': '003',
+                       'round': 2, 'evidence_requests': [{'request': 'inspect crop'}], 'accept_minor_max': 3},
+            'color_metrics': {'status': 'ok', 'build': '003', 'round': 2,
+                'values': {'emd': 1.23456789},
+                'versus_previous': {'build': '002', 'round': 1, 'delta': -0.000000123456}}}}
+        before = json.dumps(context)
+        result = _prompt_context(context)['feedback']
+        self.assertEqual(json.dumps(context), before)
+        self.assertEqual(result['review']['status'], 'unavailable')
+        self.assertEqual(result['review']['build'], '003')
+        self.assertEqual(result['review']['reason'], 'timeout')
+        self.assertTrue(result['review']['evidence_requests'])
+        self.assertNotIn('accept_minor_max', result['review'])
+        metrics = result['color_metrics']
+        self.assertNotIn('build', metrics)
+        self.assertEqual(metrics['values']['emd'], 1.235)
+        self.assertEqual(metrics['versus_previous']['build'], '002')
+        self.assertEqual(metrics['versus_previous']['delta'], -1.235e-7)
+        context['feedback']['color_metrics'] = {'status': 'unavailable', 'reason': 'missing render'}
+        self.assertEqual(_prompt_context(context)['feedback']['color_metrics'],
+                         context['feedback']['color_metrics'])
+
+    def test_later_revision_refresh_and_codex_image_roles(self):
+        prompt = _prompt('revise', 'codex', '', [('reference', 'a.png'), ('current_render', 'b.png')],
+                         {}, 'base', incremental=True, first_revise=False)
+        self.assertIn('image 1: reference; image 2: current_render', prompt)
+        self.assertIn('supported, contradicted or inconclusive', prompt)
+        self.assertIn('`remaining_rounds` == 0', prompt)
+        self.assertNotIn('## Visual revision strategy', prompt)
+
+    def test_normal_review_compacts_controls_without_losing_evidence(self):
+        observation = {'criterion': 'R1', 'status': 'difference', 'difference': 'wider gap'}
+        context = {'feedback': {'source_build': '001', 'review': {
+            'status': 'ok', 'build': '001', 'round': 0, 'judge_decision': 'differences_observed',
+            'decision': 'continue', 'stop_reason': None, 'evidence_requests': [],
+            'statuses': {'R1': 'difference', 'R2': 'match'}, 'observations': [observation]}}}
+        self.assertEqual(_prompt_context(context)['feedback'],
+                         {'source_build': '001', 'review': {'observations': [observation]}})
+
     def test_feedback_compaction_preserves_evidence_and_archived_input(self):
         review = {key: 'audit' for key in ('source', 'judge_agent', 'judge_model', 'rubric_version',
                                          'library_version', 'protocol_version', 'feedback_sha256', 'severities')}
@@ -24,7 +65,7 @@ class PromptTemplateTests(unittest.TestCase):
         before = json.dumps(context, sort_keys=True)
         compact = _prompt_context(context)['feedback']
         self.assertEqual(compact['color_metrics'], {'emd': 0.2, 'texture': {'ratio': 0.9}})
-        self.assertEqual(compact['review'], {'statuses': {'R2': 'difference', 'R3': 'uncertain'},
+        self.assertEqual(compact['review'], {'statuses': {'R3': 'uncertain'},
                                             'observations': review['observations']})
         self.assertEqual(json.dumps(context, sort_keys=True), before)
 
@@ -86,7 +127,7 @@ class PromptTemplateTests(unittest.TestCase):
                             self.assertEqual('mcp__pmg namespace' in prompt, full_creator and agent == 'codex')
                             self.assertEqual('pmg edit_build(old_text, new_text)' in prompt, editing and workspace)
                             self.assertEqual('Put a single unified diff' in prompt, editing and not workspace)
-                            self.assertEqual('return an empty diff string' in prompt, editing and not workspace)
+                            self.assertEqual('return an empty diff string' in prompt, action == 'revise' and not workspace)
                             self.assertEqual('Exact base build.py:\n' + base + '\n' in prompt, editing)
                             self.assertIn('Action inputs:\n' + json.dumps(context) + '\n', prompt)
                             self.assertEqual(prompt.count('## Visual revision strategy'), int(action == 'revise'))

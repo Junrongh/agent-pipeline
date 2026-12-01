@@ -105,6 +105,14 @@ def tools_for(settings):
     if settings.get('preview_package'):
         tools.append(tool('preview_node', 'Render and view an intermediate output of the current base graph.',
                           'output_id', {'type': 'string'}))
+    if settings.get('trial_render') and settings.get('edit_build'):
+        tools.append({'name': 'trial_render',
+                      'description': 'Build and view the CURRENT edited build.py within the independent round trial budget. '
+                                     'Failed attempts consume budget; identical scripts reuse archived results. '
+                                     'This is a preview, not final acceptance.',
+                      'annotations': {'readOnlyHint': False, 'openWorldHint': False},
+                      'inputSchema': {'type': 'object', 'properties': {}, 'required': [],
+                                      'additionalProperties': False}})
     return tools
 
 
@@ -112,6 +120,15 @@ def query(settings, name, args):
     tool = next((item for item in tools_for(settings) if name == item['name']), None)
     if not tool or set(args) != set(tool['inputSchema']['required']):
         raise ValueError('Unknown tool or arguments')
+    if name == 'trial_render':
+        from pmg_agent.pipeline.trial_render import render_trial
+        trial = settings['trial_render']
+        record = render_trial(settings['edit_build'], trial['directory'], trial['stem'], trial['limit'])
+        content = [{'type': 'text', 'text': json.dumps(record, ensure_ascii=False)}]
+        if record['status'] == 'passed':
+            content.append({'type': 'image', 'mimeType': 'image/png',
+                            'data': base64.b64encode(Path(record['image']).read_bytes()).decode('ascii')})
+        return content
     if name == 'edit_build':
         old, new = args['old_text'], args['new_text']
         if not isinstance(old, str) or not old or not isinstance(new, str):
@@ -179,6 +196,11 @@ def logged_query(settings, name, args):
         with redirect_stdout(sys.stderr):
             result = query(settings, name, args)
         entry['status'] = 'ok'
+        if name == 'trial_render':
+            entry['trial_render'] = json.loads(result[0]['text'])
+            if entry['trial_render']['status'] != 'passed':
+                entry['status'] = 'failed'
+                return {'content': result, 'isError': True}
         if name == 'preview_node':
             build = Path(settings['preview_package']).parent.name
             entry['image'] = f'previews/{build}/{args["output_id"]}/render.png'

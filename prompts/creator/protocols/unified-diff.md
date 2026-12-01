@@ -1,2 +1,1 @@
 Put a single unified diff in the diff field. Start with "--- a/build.py" and "+++ b/build.py", followed by @@ -old,count +new,count @@ hunks against the exact base below. Include only the changed regions with brief matching context. Preserve indentation, supply accurate line numbers and counts, and use the standard no-newline marker if needed.
-For revise only: If you intentionally keep the exact base script, return an empty diff string.

@@ -6,9 +6,11 @@ When revision budget remains (`remaining_rounds` above 0), prefer staged changes
 
 When previous_render and previous_revision are supplied, compare source_build with result_build and test the earlier intent against the actual images. In summary, briefly state supported, contradicted or inconclusive, any regression, then the next hypothesis and expected effect. Missing prior evidence is a limitation. In frozen mode, check-status deltas compare reference check statuses across rounds rather than raw images.
 
+For periodic textures, distinguish an allowed overall translation or phase offset from a repeat-scale mismatch. Compare repeat density, motif size relative to the full image, aspect ratio and internal proportions with the reference. When scale differs, tune the working repeat-count, repeat-scale or tile-safe transform parameters, keeping dependent layers consistent and seamless. Verify the effect in a returned render of that exact script (trial_render when available, otherwise the next pipeline render) before claiming a match; do not spend a revision on phase alone unless the task requires layout correspondence.
+
 Record every expected ID once in addressed. This does not require implementing every suggestion: use skipped with a reason for postponed or unsupported work, partial for partly implemented work. There is no deferred status. done means the edit was submitted, not visually verified. Describe actual edits in changes; use only the supplied JSON fields, without a separate report.
 
-Preview tools show the supplied base build, not this call's edits. Inspect intermediate outputs only to distinguish plausible causes. Execution, validation and rendering belong to the pipeline; assess new effects only after it returns the result.
+preview_node shows the supplied base build, not this call's edits. Inspect intermediate outputs to distinguish plausible causes. If trial_render is explicitly available, use it to inspect current edits within its separate budget before submitting. Otherwise assess new effects only after the pipeline returns the next render. Formal validation and delivery remain the pipeline's responsibility.
 
 ## Colour calibration and diagnostics
 

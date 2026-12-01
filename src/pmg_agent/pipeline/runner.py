@@ -43,6 +43,8 @@ def _fingerprint(args, reference, brief, config, model, version):
             "input": {"path": reference.relative_to(ROOT).as_posix(), "sha256": digest(reference)},
             "brief": brief, "max_rounds": args.max_rounds if args.max_rounds is not None else records.DEFAULT_MAX_ROUNDS,
             "max_calls": args.max_calls, "max_repairs": args.max_repairs, "call_retries": args.call_retries,
+            "max_trial_renders": (3 if getattr(args, 'max_trial_renders', None) is None
+                                  else args.max_trial_renders),
             "timeout_seconds": args.timeout_seconds, "creator_experiment": config.get("_creator_experiment"),
             "assets": {p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else p.name: digest(p) for p in assets}}
 
@@ -234,7 +236,6 @@ class Attempt:
                     "source_build": previous["build"], "result_build": base["build"],
                     "intent": base.get("revision_intent"),
                     "changes": base["changes"], "addressed": base["addressed"]}
-        if action == "revise" and s["rounds"]:
             context["feedback"] = {"source_build": s.get("feedback_source"),
                                    "review": s["rounds"][-1]["review"], "pending": s["expected"],
                                    "color_metrics": s["rounds"][-1].get("color_metrics",
@@ -450,8 +451,7 @@ def run_pipeline(args):
     initial = {"phase": "creator", "action": "draft", "rounds": [], "build": "000", "call_count": 0,
                "pending": None, "repairs": 0, "creator_seconds": 0, "expected": [], "started_at": now()}
     if args.preview_prompt:
-        print(preview_draft(args.agent, brief, reference, _context(initial, inputs),
-                            continuous=experiment == 'continuous'))
+        print(preview_draft(args.agent, brief, reference, _context(initial, inputs)))
         return 0
     attempt = case / "evidence" / f"attempt-{args.attempt}"
     with case_lock(case):
@@ -463,6 +463,9 @@ def run_pipeline(args):
             if latest != args.attempt or not (attempt / "state.json").is_file():
                 raise ValueError("--resume requires the latest existing attempt")
             snapshot = read(attempt / "config.snapshot.json")
+            if getattr(args, 'max_trial_renders', None) is None:
+                inputs['max_trial_renders'] = snapshot.get('max_trial_renders', 0)
+            snapshot = {**snapshot, 'max_trial_renders': snapshot.get('max_trial_renders', 0)}
             if not experiment:
                 inputs['creator_experiment'] = snapshot.get('creator_experiment')
             saved_preview = snapshot.get('node_preview', snapshot.get('creator_experiment') == 'node-preview')
@@ -491,6 +494,7 @@ def run_pipeline(args):
         config['_creator_experiment'] = snapshot.get('creator_experiment')
         config['_node_preview'] = snapshot['node_preview']
         config['_edit_protocol'] = snapshot.get('edit_protocol', 'unified_diff')
+        config['_max_trial_renders'] = snapshot.get('max_trial_renders', 0)
         manifest = new_manifest(snapshot, reference, state["started_at"])
         frozen = case / manifest["images"]["reference"]
         shutil.copyfile(reference, frozen)

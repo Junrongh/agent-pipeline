@@ -1,0 +1,5 @@
+{
+  "source": "output/versions/porcelain-20261202-with/codex/gpt-6.1-sol/kjl-japanese_porcelain/evidence/attempt-1/builds/004/build.py",
+  "sha256": "b06f5ea4da78d71c89678857e58c28fa478edee134c1de21e1d4da54a84ec45b",
+  "note": "Actual archived build 004, used for offline edited-script trial rendering; no model call."
+}
