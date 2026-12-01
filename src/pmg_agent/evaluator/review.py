@@ -54,7 +54,9 @@ def _versus(row, statuses, severities, previous):
     for name, status in statuses.items():
         prev_status = earlier.get(name)
         prev_sev, cur_sev = earlier_sev.get(name), severities.get(name)
-        if prev_status == 'difference' and (
+        if prev_status == 'uncertain' and (status == 'match' or (status == 'difference' and cur_sev == 'minor')):
+            improved.append(name)
+        elif prev_status == 'difference' and (
                 status == 'match' or (status == 'difference' and prev_sev == 'major' and cur_sev == 'minor')):
             improved.append(name)
         elif prev_status == 'match' and status == 'difference':
@@ -69,12 +71,13 @@ def _versus(row, statuses, severities, previous):
 
 
 def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256, *,
-           accept_minor_max=open_rubric.DEFAULT_ACCEPT_MINOR_MAX):
+           accept_minor_max=open_rubric.DEFAULT_ACCEPT_MINOR_MAX, early_stop_minor_max=0):
     """The review of an evaluated round from its ok feedback.
 
     `card` is the loaded card.json, `previous` the latest earlier ok review (or None), `last_round` whether this round
     is the last allowed. All matches stop with matches; uncertainty alone stops with evidence_insufficient, without
-    accepting the result. Bounded minor-only differences stop with acceptance at the last round."""
+    accepting the result. Minor-only differences may stop early at the configured stricter threshold;
+    the delivery threshold applies at the last round."""
     number, build = feedback['round'], feedback['build']
     observations = _observations(feedback, card, number)
     statuses = {item['id']: item['status'] for item in feedback['criteria']}
@@ -85,7 +88,8 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
         decision, reason = 'stop', 'matches'
     elif judge_decision == 'needs_evidence':
         decision, reason = 'stop', 'evidence_insufficient'
-    elif last_round and open_rubric.accepts_minor_only(row, accept_minor_max):
+    elif open_rubric.accepts_minor_only(row, accept_minor_max if last_round else
+                                        min(early_stop_minor_max, accept_minor_max)):
         decision, reason = 'stop', 'only_minor_differences'
     elif last_round:
         decision, reason = 'stop', 'round_limit'
@@ -110,4 +114,4 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
             'evidence_requests': [{'criterion': item['id'], 'request': item.get('suggestion')}
                                   for item in feedback['criteria'] if item['status'] == 'uncertain'],
             'statuses': statuses, 'severities': severities, 'ranking_row': row,
-            'accept_minor_max': accept_minor_max}
+            'accept_minor_max': accept_minor_max, 'early_stop_minor_max': early_stop_minor_max}

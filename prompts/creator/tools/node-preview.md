@@ -1,2 +1,1 @@
-
-If the render and script make the required change clear, revise directly. If the cause is unclear (for example a missing pattern, flat result, or an edit with no visible effect), you may call pmg preview_node(output_id) to inspect selected intermediate outputs of this base build before revising. Follow upstream connections as needed. Available output IDs, node types, and upstream output IDs by input socket:
+If the render and script make the required change clear, revise directly. Only when diagnosing intermediate outputs, first call pmg list_preview_nodes() to list base graph output IDs, types and upstream connections, then pmg preview_node(output_id). Both tools inspect the supplied base build, not current edits.

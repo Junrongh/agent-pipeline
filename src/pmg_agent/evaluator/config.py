@@ -12,7 +12,7 @@ KEYS = {'enabled', 'judge_model', 'reasoning_effort', 'max_retries', 'call_timeo
         'wait_timeout_seconds', 'max_tile_side', 'store', 'contract', 'versions', 'deliver_round_versions', 'open_rubric'}
 OPTIONAL_KEYS = {'versions', 'deliver_round_versions', 'open_rubric'}
 OPEN_RUBRIC_KEYS = {'match_mode', 'max_retries', 'session_timeout_seconds', 'wait_timeout_seconds', 'card_store'}
-OPTIONAL_OPEN_RUBRIC_KEYS = {'accept_minor_max'}
+OPTIONAL_OPEN_RUBRIC_KEYS = {'accept_minor_max', 'early_stop_minor_max'}
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,7 @@ class OpenRubricConfig:
     wait_timeout_seconds: int = 1300
     card_store: Path = None
     accept_minor_max: int = open_rubric.DEFAULT_ACCEPT_MINOR_MAX
+    early_stop_minor_max: int = 0
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,9 @@ def _open_rubric(section, name, root=None):
     accept_minor_max = section.get('accept_minor_max', open_rubric.DEFAULT_ACCEPT_MINOR_MAX)
     if type(accept_minor_max) is not int or accept_minor_max < 0:
         raise ValueError(f'{name}: open_rubric.accept_minor_max must be an integer >= 0')
+    early_stop_minor_max = section.get('early_stop_minor_max', 0)
+    if type(early_stop_minor_max) is not int or early_stop_minor_max < 0 or early_stop_minor_max > accept_minor_max:
+        raise ValueError(f'{name}: open_rubric.early_stop_minor_max must be an integer between 0 and accept_minor_max')
     store = section['card_store']
     if store is not None and (not isinstance(store, str) or not store.strip()):
         raise ValueError(f'{name}: open_rubric.card_store must be null or a path')
@@ -88,7 +92,7 @@ def _open_rubric(section, name, root=None):
     return OpenRubricConfig(match_mode=section['match_mode'], max_retries=section['max_retries'],
                             session_timeout_seconds=section['session_timeout_seconds'],
                             wait_timeout_seconds=section['wait_timeout_seconds'], card_store=resolved,
-                            accept_minor_max=accept_minor_max)
+                            accept_minor_max=accept_minor_max, early_stop_minor_max=early_stop_minor_max)
 
 
 def load(path=None, root=None):

@@ -61,6 +61,57 @@ class TrialRenderTests(unittest.TestCase):
         entries = [json.loads(line) for line in (self.root / 'tools.jsonl').read_text().splitlines()]
         self.assertEqual(entries[2]['trial_render']['script_sha256'], report['script_sha256'])
 
+    def test_trial_metrics_use_call_base_and_survive_cache(self):
+        reference, base = self.root / 'reference.png', self.root / 'base.png'
+        Image.new('RGB', (4, 4), 'red').save(reference)
+        Image.new('RGB', (4, 4), 'blue').save(base)
+        self.settings['trial_render'].update(reference=str(reference), base_render=str(base), base_build='003')
+        with patch.object(trial_render, 'build_candidate', self.fake_build), patch.object(trial_render, 'load_toolchain'):
+            first = catalog.query(self.settings, 'trial_render', {})
+            metrics = json.loads(first[0]['text'])['color_metrics']
+            self.assertEqual(metrics['delta']['palette_lab_emd'], 0)
+            self.script.write_text('edited')
+            second = catalog.query(self.settings, 'trial_render', {})
+            metrics = json.loads(second[0]['text'])['color_metrics']
+            self.assertEqual(metrics['base_build'], '003')
+            self.assertEqual(metrics['values']['palette_lab_emd'], 0)
+            self.assertLess(metrics['delta']['palette_lab_emd'], 0)
+            self.assertTrue(all(r['ratio_to_reference'] is None and r['delta'] is None for r in metrics['texture_scales']))
+            cached = json.loads(catalog.query(self.settings, 'trial_render', {})[0]['text'])
+            self.assertTrue(cached['cached'])
+            self.assertEqual(cached['color_metrics'], metrics)
+            reference.unlink()
+            unavailable = catalog.logged_query(self.settings, 'trial_render', {})
+            self.assertNotIn('isError', unavailable)
+            self.assertEqual(unavailable['content'][1]['type'], 'image')
+            self.assertEqual(json.loads(unavailable['content'][0]['text'])['color_metrics']['status'], 'unavailable')
+
+    def test_texture_ratios_and_deltas_preserve_scale(self):
+        reference, base, image = [self.root / name for name in ('ref.png', 'base.png', 'trial.png')]
+        patterned = Image.new('RGB', (32, 32))
+        patterned.putdata([(50, 50, 50) if (x + y) % 2 else (200, 200, 200)
+                          for y in range(32) for x in range(32)])
+        patterned.save(reference)
+        patterned.save(image)
+        Image.new('RGB', (32, 32), (100, 100, 100)).save(base)
+        result = trial_render.trial_metrics(reference, image, base, '002')
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(len(result['texture_scales']), 3)
+        for row in result['texture_scales']:
+            self.assertEqual(row['ratio_to_reference'], 1.0)
+            self.assertEqual(row['delta'], 1.0)
+
+    def test_preview_node_listing_is_scoped_and_read_only(self):
+        settings = {**self.settings, 'preview_package': 'base.sbs'}
+        with patch('pmg_agent.pipeline.node_preview.ports', return_value={'123': {'type': 'blend'}}) as ports:
+            result = catalog.query(settings, 'list_preview_nodes', {})
+            self.assertEqual(json.loads(result[0]['text']), {'123': {'type': 'blend'}})
+            ports.assert_called_once_with('base.sbs')
+        with self.assertRaises(ValueError):
+            catalog.query(self.settings, 'list_preview_nodes', {})
+        with self.assertRaises(ValueError):
+            catalog.query(settings, 'list_preview_nodes', {'package': 'other.sbs'})
+
     def test_failures_and_interruptions_consume_budget(self):
         with patch.object(trial_render, 'load_toolchain'), \
                 patch.object(trial_render, 'build_candidate', return_value={

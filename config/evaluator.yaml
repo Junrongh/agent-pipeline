@@ -33,8 +33,10 @@ contract:
 # Each call selects relevant generic rules and evaluates its own round-local checks.
 # No reference-only call during draft and no shared frozen card in the main pipeline.
 open_rubric:
-  # Maximum minor-only differences accepted at delivery; 0 disables. Revisions continue until the last round.
+  # Maximum minor-only differences accepted at delivery; 0 disables.
   accept_minor_max: 3
+  # Stop early only with no major, unknown or uncertain checks; 0 disables.
+  early_stop_minor_max: 1
   # texture: keep the structure and texture rules, allow documented random position changes; layout: also keep
   # the specified positions and instance correspondence. It is recorded in each round-local card.
   match_mode: texture

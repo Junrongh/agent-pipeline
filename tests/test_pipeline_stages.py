@@ -234,19 +234,25 @@ class PipelineStages(unittest.TestCase):
                                   'text': json.dumps(next(answers))}}) + '\n')
             return 0
 
+        self.settings = replace(self.settings, early_stop_minor_max=1)
         args = (self.reference, 'codex', 'model', self.settings, session)
         with patch.object(open_rubric, 'prompt', wraps=open_rubric.prompt) as prompts:
             card = stages.prepare_card(self.attempt, *args, root=self.root)
-            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 0, root=self.root)
+            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root)
         self.assertEqual([call.kwargs['image_access_mode'] for call in prompts.call_args_list], ['mcp', 'mcp'])
         self.assertEqual(result['stop_reason'], 'only_minor_differences')
         self.assertEqual(result['next'], [])
         self.assertEqual(result['accept_minor_max'], 3)
         done = read(self.attempt / 'builds/001/evaluation/done.json')
         self.assertEqual(done['inputs']['accept_minor_max'], 3)
+        self.assertEqual(done['inputs']['early_stop_minor_max'], 1)
+        self.assertEqual(result['early_stop_minor_max'], 1)
         with self.assertRaisesRegex(ValueError, 'no longer matches its inputs'):
             stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
-                                  replace(self.settings, accept_minor_max=0), session, card, None, 0, root=self.root)
+                                  replace(self.settings, early_stop_minor_max=0), session, card, None, 6, root=self.root)
+        with self.assertRaisesRegex(ValueError, 'no longer matches its inputs'):
+            stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
+                                  replace(self.settings, accept_minor_max=0), session, card, None, 6, root=self.root)
 
     def test_non_codex_card_and_judge_receive_only_mcp_image_instructions(self):
         layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'lines')

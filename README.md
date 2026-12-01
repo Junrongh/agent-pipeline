@@ -8,15 +8,15 @@ Creator 交付的是使用 PySBS 构建并保存 SBS 的 `build.py`；执行脚�
 
 持续 Codex 会话首次 draft 发送完整执行与构建说明（不含修订策略）；确认续接同一会话后，repair/revise 使用增量请求，不重复 PySBS 指南、材质 brief 和公共构图规则；首次 revise 在动态输入之后加载完整修订策略，同会话已有成功 revise 后加载 revision-refresh.md 短提醒，仍发送完整当前脚本、对应图片、反馈或失败诊断、输出协议及可用节点预览信息。独立会话保持完整 prompt，self-review 仍为独立调用；draft 响应重试保留完整说明。历史持续会话若缺少完整初始化标记，先补发一次完整说明。实际请求保存在各调用的 prompt.txt，call.json 的 prompt_mode 标明 full 或 incremental。
 
-动态 evaluator 使用 `pmg-open-reference-rubric-1113-dynamic-v1`，同一回答输出逐轮选卡与评价。历史冻结评审保留 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；历史冻结卡的最佳轮次按严重度排序（动态模式交付最新有效评审轮）：先最小化尚未排除的验收阻碍 `major + unknown + uncertain`，再依次最小化 `uncertain`、`major`、`minor`，全部相同则选择较晚轮次。此处 uncertain 代表缺少排除问题的证据，不改写为 major，也不生成修改建议；已知差异变得不可评估不能获得排序收益。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仍继续修订；末轮符合阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
+动态 evaluator 使用 `pmg-open-reference-rubric-1113-dynamic-v1`，同一回答输出逐轮选卡与评价。历史冻结评审保留 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；历史冻结卡的最佳轮次按严重度排序（动态模式交付最新有效评审轮）：先最小化尚未排除的验收阻碍 `major + unknown + uncertain`，再依次最小化 `uncertain`、`major`、`minor`，全部相同则选择较晚轮次。此处 uncertain 代表缺少排除问题的证据，不改写为 major，也不生成修改建议；已知差异变得不可评估不能获得排序收益。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仅在符合更严格的 `early_stop_minor_max` 阈值时提前停止，否则继续修订；末轮符合交付阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
 
 在 self 和 judged 两种模式下，creator 每次视觉修订都会收到参考图、当前基础 build 的完整 `build.py` 和该脚本实际生成的渲染图。请求中标明两张图的角色；如果沿用更早一轮的评审建议，反馈会标明其来源 build。
 
 初稿返回完整的 `build.py`。独立 creator 的视觉修订和技术修复在响应的 `diff` 字段中返回单文件 unified diff。新建的 continuous attempt 使用 `workspace_edit`：每次 revise 从选中的成功 build 复制脚本，每次 repair 从实际失败的 build 复制脚本。Creator 通过 PMG 的 `edit_build(old_text, new_text)` 修改本次调用的副本，每次替换需要唯一匹配。最终 JSON 只含 `summary`、`changes` 和 `addressed`。Runner 验证回复并归档原始 `base.py`、自动生成的 `build.diff` 和最终 `build.py`。合法的无改动修订产生空补丁，记录 `unchanged_revision` 后直接进入交付，不重复构建或消耗下一轮模型调用；是否视觉通过仍取决于已有评审。重试重新复制基线。历史 unified diff attempt 续跑沿用原协议。Self-review 始终使用独立会话。
 
-Codex creator 默认可在视觉修订时自行查看中间节点。修订提示列出基础图的输出 ID、节点类型及各输入的直接上游。Creator 可以直接改图，也可以用 `preview_node(output_id)` 在 SBS 副本上渲染指定节点。预览不占修订轮次；同一 attempt 的同一 build 和输出共用一张预览。调用保存在该次模型调用的 `tools.jsonl`，其中的 `image` 路径相对于 attempt 目录。
+Codex creator 默认可在视觉修订时自行查看中间节点。修订提示只说明按需查询：先调用 `list_preview_nodes()` 获取基础图的输出 ID、节点类型及各输入的直接上游。Creator 可以直接改图，也可以用 `preview_node(output_id)` 在 SBS 副本上渲染指定节点。预览不占修订轮次；同一 attempt 的同一 build 和输出共用一张预览。调用保存在该次模型调用的 `tools.jsonl`，其中的 `image` 路径相对于 attempt 目录。
 
-Codex 的 workspace-edit revise 额外支持 `trial_render()`：读取当前已编辑的 build.py，执行参数/结构检查、编译和完整图渲染，向 Creator 返回图片、脚本哈希及剩余额度，允许同一调用继续编辑。默认每个视觉修订 round 最多 3 次，单任务 CLI 用 `--max-trial-renders 0-20` 配置（0 关闭）。它不受 `--no-node-preview` 控制；该开关仅关闭旧基础图节点预览。draft、repair、独立 diff 会话及其他后端暂不开放此工具。
+Codex 的 workspace-edit revise 额外支持 `trial_render()`：读取当前已编辑的 build.py，执行参数/结构检查、编译和完整图渲染，向 Creator 返回图片、脚本哈希、剩余额度，以及颜色/纹理指标（相对本次 base_build 的差值，3 位小数；不可计算时明确标记 unavailable），允许同一调用继续编辑。默认每个视觉修订 round 最多 3 次，单任务 CLI 用 `--max-trial-renders 0-20` 配置（0 关闭）。它不受 `--no-node-preview` 控制；该开关仅关闭旧基础图节点预览。draft、repair、独立 diff 会话及其他后端暂不开放此工具。
 
 试渲染使用独立的 `evidence/attempt-N/trials/round-K/` 预算和构建记录，不增加正式 build、round 或 judge 调用。失败及中断占额度，重试/恢复共享该 round 的持久额度；相同脚本复用结果不再次收费。试渲染耗时仍计入 Creator 的总时间预算。原始脚本、结果图和诊断持久归档；`call.json.trial_render.matching_trial` 仅在最终提交脚本与成功试渲染哈希一致时指向该 trial，提交后的正式构建和验收仍执行。旧 attempt 未配置该功能时续跑保持关闭，不自动增加预算。
 
@@ -120,3 +120,7 @@ $caseDir = 'output/versions/trial-01/codex/gpt-6.1-sol/0011'
 ### 逐轮动态规则卡
 
 主 pipeline 的 `--evaluator 1` 在每轮正式渲染后，将 reference 与 render 一起交给独立 evaluator，从通用 rubric 动态选择检查并评价。draft 不再并行生成冻结卡，不复用共享卡；本轮卡和评价存于 `builds/<build>/evaluation/`。检查 ID 仅在本轮有效，因此不生成按 ID 的跨轮改善判断，也不按不同卡的缺陷数量选优；交付最新有效评审轮。历史冻结流程保留在 `freeze-card` 标签，独立 prepare-cards / rejudge 入口仍兼容历史数据。
+
+动态与冻结卡片评审均支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
+
+Creator 首次 revise 使用 `revision-strategy.md`；确认同一 continuous 会话已成功执行 revise 后，后续增量调用使用 `revision-refresh.md`。允许在已有 summary/changes 字段记录 exact-script 的 trial observation，后续未渲染编辑仍为预期效果。trial 是按需上限，不要求用满；正式验收仍由 pipeline 完成。节点拓扑通过只读 `list_preview_nodes()` 按需返回，`preview_node(output_id)` 仅渲染基础图；`trial_render()` 渲染当前编辑图并返回 color_metrics，正的颜色误差 delta 表示退化，纹理 ratio 接近 1 不证明几何匹配。

@@ -51,6 +51,51 @@ class Assessments(unittest.TestCase):
         self.assertEqual(open_rubric.visual_status(result['ranking_row'], accept_minor_max=3), 'passed')
         self.assertEqual(open_rubric.visual_status(result['ranking_row'], accept_minor_max=0), 'failed')
 
+    def test_early_stop_requires_bounded_minor_only_evidence(self):
+        minor = criterion('a', 'difference', 'minor')
+        result = derive([minor], early_stop_minor_max=1)
+        self.assertEqual(result['stop_reason'], 'only_minor_differences')
+        self.assertEqual(result['next'], [])
+        for items in ([minor, criterion('b', 'uncertain')],
+                      [minor, criterion('b', 'difference', 'major')],
+                      [minor, criterion('b', 'difference', 'unknown')],
+                      [minor, criterion('b', 'difference', 'minor')]):
+            with self.subTest(items=items):
+                self.assertEqual(derive(items, early_stop_minor_max=1)['decision'], 'continue')
+        self.assertEqual(derive([minor], early_stop_minor_max=1, accept_minor_max=0)['decision'], 'continue')
+        self.assertEqual(derive([minor], early_stop_minor_max=0)['decision'], 'continue')
+
+    def test_early_stop_config_validation(self):
+        section = dict(match_mode='texture', max_retries=0, session_timeout_seconds=1,
+                       wait_timeout_seconds=2, card_store=None)
+        self.assertEqual(config._open_rubric(section, 'test').early_stop_minor_max, 0)
+        self.assertEqual(config._open_rubric({**section, 'early_stop_minor_max': 1}, 'test').early_stop_minor_max, 1)
+        for value in (-1, True, 1.5, '1', None, 4):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'early_stop_minor_max'):
+                config._open_rubric({**section, 'early_stop_minor_max': value}, 'test')
+
+    def test_uncertainty_resolution_and_regression_are_listed(self):
+        previous = derive([criterion('a', 'uncertain'), criterion('b', 'uncertain'),
+                           criterion('c', 'difference', 'minor'), criterion('d', 'difference', 'major')])
+        current = derive([criterion('a', 'match'), criterion('b', 'difference', 'minor'),
+                          criterion('c', 'uncertain'), criterion('d', 'uncertain')])
+        result = review._versus(current['ranking_row'], current['statuses'], current['severities'], previous)
+        self.assertEqual(result['improved'], ['a', 'b'])
+        self.assertEqual(result['regressions'], ['c', 'd'])
+
+    def test_transitive_upstream_major_defers_dependent_suggestions(self):
+        items = [criterion('detail', 'difference', 'major'), criterion('middle', 'match'),
+                 criterion('shape', 'difference', 'major')]
+        checks = [{'check_id': 'detail', 'depends_on': ['middle']},
+                  {'check_id': 'middle', 'depends_on': ['shape']}, {'check_id': 'shape', 'depends_on': []}]
+        result = open_rubric.improvements(0, ['detail', 'middle', 'shape'], items, checks)
+        self.assertEqual(result[0]['criterion_ids'], ['shape'])
+        self.assertEqual(result[1]['upstream_major'], ['shape'])
+        self.assertIn('upstream major active', result[1]['target'])
+        items[2] = criterion('shape', 'match')
+        result = open_rubric.improvements(1, ['detail', 'middle', 'shape'], items, checks)
+        self.assertNotIn('upstream_major', result[0])
+
     def test_rank_prefers_three_minor_to_two_major(self):
         minor = derive([criterion(f'R{i}', 'difference', 'minor') for i in range(3)])
         major = derive([criterion(f'R{i}', 'difference', 'major') for i in range(2)])
