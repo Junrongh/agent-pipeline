@@ -33,13 +33,13 @@ class PorcelainObservabilityRegression(unittest.TestCase):
                     -(row['uncertain'] + severity['minor']), -row['uncertain'])
         self.assertEqual(max(ranked, key=old_key)['build'], '004')
         self.assertEqual([open_rubric.round_key(r) for r in ranked],
-                         [(-11, -4, -7, -1), (-11, -4, -7, -2), (-19, -16, -3, 0)])
+                         [(-11, -2, -7, -7, -1), (-11, -2, -7, -7, -2), (-19, -16, -3, -3, 0)])
         last = rows[-1]['review']
         self.assertEqual(last['versus_previous']['overall'], 'worse')
         self.assertEqual(last['versus_previous']['improved'], [])
         self.assertIn('R06', last['versus_previous']['regressions'])
         self.assertEqual(last['next'], [])
-        self.assertEqual(len(last['evidence_requests']), 16)
+        self.assertEqual(len(last['evidence_requests']), 0)
         self.assertEqual(open_rubric.best_round(ranked)['build'], '002')
         self.assertLess(rejudge.rank_key({'ranking_row': ranked[-1], 'counts': {}}),
                         rejudge.rank_key({'ranking_row': ranked[0], 'counts': {}}))
@@ -53,14 +53,14 @@ class PorcelainObservabilityRegression(unittest.TestCase):
         self.assertTrue(all(open_rubric.visual_status(r) == 'failed' for r in ranked))
         self.assertEqual(fixture, before)
 
-    def test_missing_evidence_cannot_improve_an_otherwise_identical_candidate(self):
+    def test_blocked_cannot_improve_an_otherwise_identical_candidate(self):
         def row(major=0, minor=0, unknown=0, uncertain=0):
             return {'difference': major + minor + unknown, 'uncertain': uncertain,
                     'difference_severity': {'major': major, 'minor': minor, 'unknown': unknown}}
         for severity in ('major', 'minor', 'unknown'):
             with self.subTest(severity=severity):
                 known = row(**{severity: 1})
-                missing = row(uncertain=1)
+                missing = {**row(uncertain=1), 'blocked': 1}
                 self.assertLess(open_rubric.round_key(missing), open_rubric.round_key(known))
         self.assertGreater(open_rubric.round_key(row()), open_rubric.round_key(row(uncertain=1)))
         # A small evidence gap does not automatically lose to many confirmed major defects.

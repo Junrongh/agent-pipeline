@@ -141,6 +141,7 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
                  **open_rubric.assessment(by_check[check['check_id']]),
                  'related_check_ids': by_check[check['check_id']].get('related_check_ids') or []}
                 for check in reference_card['checks']]
+    criteria = open_rubric.classify_uncertainty(criteria, reference_card['checks'])
     count = open_rubric.counts(criteria)
     return {
         'build': name, 'round': number, 'status': 'ok', 'decision': open_rubric.decision(count),
@@ -167,11 +168,12 @@ def markdown(feedback):
              'Note: the judge only saw the reference and this round\'s render, not your script, notes or earlier rounds. '
              'Every check has exactly one status: match, difference or uncertain. There are no scores.', '',
              f'Counts: match {count["match"]}, difference {count["difference"]}, uncertain {count["uncertain"]} '
-             '(information only).', '', '## Checks', '',
+             f'(blocked {count.get("blocked", 0)}, external evidence uncertainty {count.get("evidence_uncertain", count["uncertain"])}; information only).', '', '## Checks', '',
              '| id | rule | target | status | severity | evidence | severity reason | comparison | suggestion |',
              '|---|---|---|---|---|---|---|---|---|']
     for item in feedback['criteria']:
-        lines.append(f'| {_cell(item["id"])} | {_cell(item["rule_id"])} | {_cell(item["name"])} | {_cell(item["status"])} | '
+        display_status = 'blocked' if item.get('uncertain_cause') == 'dependency_blocked' else item['status']
+        lines.append(f'| {_cell(item["id"])} | {_cell(item["rule_id"])} | {_cell(item["name"])} | {_cell(display_status)} | '
                      f'{_cell(open_rubric.assessment(item)["severity"])} | '
                      f'{_cell(open_rubric.assessment(item)["evidence"])} | '
                      f'{_cell(item.get("severity_reason"))} | {_cell(item["difference"])} | {_cell(item["suggestion"])} |')
