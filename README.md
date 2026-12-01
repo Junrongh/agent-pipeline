@@ -8,7 +8,11 @@ Creator 交付的是使用 PySBS 构建并保存 SBS 的 `build.py`；执行脚�
 
 持续 Codex 会话首次 draft 发送完整执行与构建说明（不含修订策略）；确认续接同一会话后，repair/revise 使用增量请求，不重复 PySBS 指南、材质 brief 和公共构图规则；首次 revise 在动态输入之后加载完整修订策略，同会话已有成功 revise 后加载 revision-refresh.md 短提醒，仍发送完整当前脚本、对应图片、反馈或失败诊断、输出协议及可用节点预览信息。独立会话保持完整 prompt，self-review 仍为独立调用；draft 响应重试保留完整说明。历史持续会话若缺少完整初始化标记，先补发一次完整说明。实际请求保存在各调用的 prompt.txt，call.json 的 prompt_mode 标明 full 或 incremental。
 
-动态 evaluator 使用 `pmg-open-reference-rubric-1113-dynamic-v1`，同一回答输出逐轮选卡与评价。历史冻结评审保留 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；历史冻结卡的最佳轮次按严重度排序（动态模式交付最新有效评审轮）：先最小化尚未排除的验收阻碍 `major + unknown + uncertain`，再依次最小化 `uncertain`、`major`、`minor`，全部相同则选择较晚轮次。此处 uncertain 代表缺少排除问题的证据，不改写为 major，也不生成修改建议；已知差异变得不可评估不能获得排序收益。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仅在符合更严格的 `early_stop_minor_max` 阈值时提前停止，否则继续修订；末轮符合交付阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
+动态 evaluator 使用 `pmg-open-reference-rubric-1113-dynamic-v1`，每轮选卡并评价；动态模式仍交付最新有效评审轮，不按不同卡片的计数跨轮排序。动态 v1 兼容缺少 uncertain_cause 的回复，由 Python 分类；冻结候选评审 v3 强制要求该字段。
+
+Frozen evaluator 的参考卡协议与 frozen_sha256 保持不变，候选评审升级为 `pmg-open-reference-rubric-1113-evaluation-v3`。uncertain 必须提供 `uncertain_cause=dependency_blocked|evidence_insufficient`。Python 合并模型归因、严重差异祖先、关联严重差异与 S1/C2.a 相同非空 target_ids 兜底。`uncertain = blocked + evidence_uncertain`，两类互斥；只有外部证据不足进入 evidence_requests。blocked 要求修复宿主或图案，在剩余轮次内继续修订，不能视觉通过。
+
+冻结卡模式的最佳轮次最小化 `(major + unknown + blocked + evidence_uncertain, blocked, major + unknown, major, minor)`，完全相同选择较晚轮次。match/minor/major 转为 blocked 严格变差；同等未过关数下，外部证据不足优于明确严重差异，因此漏标的 major → evidence_uncertain 仍可能改善排名，不能保证所有漏边情形都安全。旧反馈在提供参考卡的 review 派生时重新归因；只有汇总的旧行把未拆分 uncertain 视为外部证据不足。历史缺少严重度的差异仍为 unknown。全部 match 或仅有不超过 open_rubric.accept_minor_max（默认 3）的 minor 可以视觉通过；仅剩外部证据不足时以 evidence_insufficient 停止且视觉状态为 not_checked。当前没有自动补证据阶段。新旧候选评审协议结果应分开比较。
 
 在 self 和 judged 两种模式下，creator 每次视觉修订都会收到参考图、当前基础 build 的完整 `build.py` 和该脚本实际生成的渲染图。请求中标明两张图的角色；如果沿用更早一轮的评审建议，反馈会标明其来源 build。
 

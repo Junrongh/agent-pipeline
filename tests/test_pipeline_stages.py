@@ -187,7 +187,7 @@ class PipelineStages(unittest.TestCase):
         self.fake_build('001')
         layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'Boundary obscured')
         evaluation = {**base_answer('evaluate_frozen'), 'evaluations': [
-            {'check_id': 'R01', 'status': 'uncertain', 'candidate_evidence': 'Boundary obscured',
+            {'check_id': 'R01', 'status': 'uncertain', 'uncertain_cause': 'evidence_insufficient', 'candidate_evidence': 'Boundary obscured',
              'comparison': 'Cannot determine continuity', 'inspection_scope': 'Whole tile',
              'suggestion': 'Provide a comparable boundary crop', 'related_check_ids': [],
              'evidence': 'insufficient', 'severity': None, 'severity_reason': 'The boundary is not visible'}],

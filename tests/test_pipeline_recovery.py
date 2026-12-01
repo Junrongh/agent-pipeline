@@ -252,7 +252,7 @@ class RecoveryTests(unittest.TestCase):
             return {"round": number, "build": str(number), "decision": "differences_observed",
                     "difference": difference, "uncertain": uncertain}
         candidates = [row(0, 4, 1), row(1, 2, 16), row(2, 3, 2), row(3, 3, 2)]
-        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 0)
+        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 3)
         self.assertEqual(runner.open_rubric.best_round(candidates[2:])["round"], 3)
 
     def test_cooker_location_is_attached_to_repair_request(self):

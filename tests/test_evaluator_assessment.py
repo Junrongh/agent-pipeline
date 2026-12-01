@@ -231,6 +231,9 @@ class Assessments(unittest.TestCase):
         del invalid['evaluations'][0]['severity']
         self.assertTrue(open_rubric.evaluation_errors(invalid, card))
         data['evaluations'][0].update(status='uncertain', evidence='insufficient', severity=None)
+        self.assertTrue(open_rubric.evaluation_errors(data, card))
+        self.assertEqual(open_rubric.evaluation_errors(data, card, require_uncertain_cause=False), [])
+        data['evaluations'][0]['uncertain_cause'] = 'evidence_insufficient'
         self.assertEqual(open_rubric.evaluation_errors(data, card), [])
         data['protocol_version'] = open_rubric.PROTOCOL
         self.assertIn('protocol_version or phase mismatch', open_rubric.evaluation_errors(data, card))
