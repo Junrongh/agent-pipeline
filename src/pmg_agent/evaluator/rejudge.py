@@ -115,6 +115,8 @@ def row_from_feedback(stem, feedback):
     """One index row from an ok feedback mapping."""
     return {'stem': stem, 'status': 'ok', 'reason': None, 'decision': feedback['decision'], 'counts': feedback['counts'],
             'statuses': {item['id']: item['status'] for item in feedback['criteria']},
+            'ranking_row': open_rubric.ranking_row(feedback),
+            'accept_minor_max': feedback.get('accept_minor_max', 0),
             'cost': feedback.get('judge_cost_usd'), 'cost_estimated': feedback.get('judge_cost_estimated'),
             'delivered_build': feedback['source']['build'], 'source_kind': feedback['source']['kind'],
             'judge_model': feedback['judge_model']}
@@ -186,7 +188,8 @@ def rejudge_case(root, version, agent, model, stem, *, llm, session_for, judge_m
                                               round=number, build=build or '000'),
             rubric_sha256=run_evaluator['rubric_sha256'], started_at=started, ended_at=now(),
             judge_sessions=context['sessions'], judge_tokens=_total_tokens(context),
-            judge_cost_usd=usd, judge_cost_estimated=estimated, judge_model=judge_model)
+            judge_cost_usd=usd, judge_cost_estimated=estimated, judge_model=judge_model,
+            accept_minor_max=config.open_rubric.accept_minor_max)
         dump(previous, feedback)
         return row_from_feedback(stem, feedback)
     except Exception as error:  # one failed case never stops the batch
@@ -272,7 +275,7 @@ def load_index(root, spec):
 
 
 def rank_key(row):
-    return open_rubric.round_key(row['counts'])
+    return open_rubric.round_key(row.get('ranking_row', row['counts']))
 
 
 def side(rows):
@@ -282,15 +285,17 @@ def side(rows):
     costs = [row['cost'] for row in rows if row['cost'] is not None]
     totals = {name: sum(row['counts'][name] for row in rows) for name in open_rubric.STATUSES}
     return {'cases': len(rows), 'decisions': dict(sorted(decisions.items())),
-            'accepted': sum(open_rubric.visual_status(row['counts']) == 'passed' for row in rows), 'counts': totals,
+            'accepted': sum(open_rubric.visual_status(row.get('ranking_row', row['counts']),
+                                                       accept_minor_max=row.get('accept_minor_max', 0)) == 'passed'
+                            for row in rows), 'counts': totals,
             'cost': round(sum(costs), 4) if costs else None, 'cost_missing': len(rows) - len(costs)}
 
 
 def compare(a_rows, b_rows):
     """Summary over the stems both indexes have ok: per side decisions, accepted, status counts, and b against a per stem.
 
-    `accepted` is the number of cases whose decision is no_difference_observed; a stem is won by the side with
-    more confirmed matches on the same card, then fewer confirmed differences."""
+    Acceptance uses the saved minor threshold (historical indexes remain strict). A stem is won
+    by the side with the better severity-aware rank."""
     stems = sorted(set(a_rows) & set(b_rows))
     wins = ties = losses = 0
     for stem in stems:

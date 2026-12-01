@@ -1,4 +1,6 @@
 from pathlib import Path
+from contextlib import ExitStack
+from types import SimpleNamespace
 import json
 from tempfile import TemporaryDirectory
 import unittest
@@ -10,6 +12,80 @@ from pmg_agent.pipeline.state import read, write
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_attempt_fingerprint_tracks_only_active_prompt_families(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = ['config/agents.yaml', 'config/evaluator.yaml', 'config/designer.yaml',
+                     'docs/PYSBS-GUIDE.md', 'reference.png', 'prompts/creator/protocols/workspace-edit.md',
+                     'prompts/shared/images.txt', 'prompts/review/self-review.md',
+                     'prompts/visual-evaluator/common.md', 'prompts/category-evaluator/system.txt',
+                     'prompts/tasks/material-brief.md']
+            for name in paths:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+            args = SimpleNamespace(config='config/agents.yaml', agent='codex', attempt=1, evaluator=False,
+                                   max_rounds=2, max_calls=5, max_repairs=1, call_retries=0, timeout_seconds=60)
+            config = {'openai': {'provider': 'test'}}
+            with patch.object(runner, 'ROOT', root):
+                fingerprint = lambda: runner._fingerprint(args, root / 'reference.png', 'brief', config, 'model', 'v')
+                before = fingerprint()
+                (root / 'prompts/category-evaluator/system.txt').write_text('unrelated change')
+                self.assertEqual(before, fingerprint())
+                (root / 'prompts/review/self-review.md').write_text('self review change')
+                self.assertNotEqual(before, fingerprint())
+                args.evaluator = True
+                judged = fingerprint()
+                self.assertNotIn('prompts/review/self-review.md', judged['assets'])
+                self.assertIn('prompts/visual-evaluator/common.md', judged['assets'])
+                self.assertIn('prompts/creator/protocols/workspace-edit.md', judged['assets'])
+                self.assertNotIn('prompts/tasks/material-brief.md', judged['assets'])
+
+    def test_creator_failure_does_not_wait_for_background_card(self):
+        with TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            reference = root / 'input.png'
+            reference.write_bytes(b'image')
+            case = root / 'case'
+            args = SimpleNamespace(reference=reference, prompt='brief', prompt_file=None, config='agents.yaml',
+                                   agent='codex', output_version='v', evaluator=True, preview_prompt=False,
+                                   resume=False, attempt=1, usage_pricing=None)
+            snapshot = {'input': {'path': 'input.png'}, 'agent': 'codex', 'judged': True, 'model': 'test'}
+            replacements = {'ROOT': root, 'read_input': (reference, 'brief'),
+                            'load_config': {'openai': {'model': 'test'}}, 'case_directory': case,
+                            '_fingerprint': snapshot, '_provenance': {}, 'load_toolchain': None,
+                            'new_manifest': {'images': {'reference': 'reference.png'}, 'run': {}},
+                            'summarize_calls': []}
+            for name, value in replacements.items():
+                stack.enter_context(patch.object(runner, name, value) if name == 'ROOT'
+                                    else patch.object(runner, name, return_value=value))
+            stack.enter_context(patch.object(runner.importlib.util, 'find_spec', return_value=object()))
+            stack.enter_context(patch.object(runner, 'Draft202012Validator'))
+            stack.enter_context(patch.object(runner, 'read', return_value={}))
+            attempt = stack.enter_context(patch.object(runner, 'Attempt')).return_value
+            attempt.creator.side_effect = RuntimeError('creator failed')
+            pool = stack.enter_context(patch.object(runner, 'ThreadPoolExecutor')).return_value
+            with self.assertRaisesRegex(RuntimeError, 'creator failed'):
+                runner.run_pipeline(args)
+            pool.submit.assert_called_once()
+            pool.shutdown.assert_called_once_with(wait=False, cancel_futures=True)
+
+    def test_self_delivery_uses_history_on_regression_or_nonacceptance(self):
+        task = runner.Attempt.__new__(runner.Attempt)
+        task.snap = {'judged': False}
+        first = {'round': 0, 'build': '001', 'stop_reason': None,
+                 'review': {'observations': [{'severity': 'minor'}], 'versus_previous': None}}
+        last = {'round': 1, 'build': '002', 'stop_reason': 'round_limit',
+                'review': {'observations': [{'severity': 'major'}], 'versus_previous': {'overall': 'worse'}}}
+        task.s = {'rounds': [first, last]}
+        self.assertEqual(task.delivery_candidates(), [first])
+        last['stop_reason'] = 'only_minor_differences'
+        self.assertEqual(task.delivery_candidates(), [first])
+        last['review']['versus_previous']['overall'] = 'better'
+        self.assertEqual(task.delivery_candidates(), [last])
+        task.s['rounds'] = []
+        self.assertEqual(task.delivery_candidates(), [])
+
     def test_revision_receives_source_image_and_intent_survives_repair(self):
         with TemporaryDirectory() as folder:
             directory = Path(folder)
@@ -26,6 +102,9 @@ class RecoveryTests(unittest.TestCase):
             script = directory / 'calls/0004-revise/build.py'
             script.parent.mkdir(parents=True)
             script.write_text('pass\n')
+            base_script = directory / 'builds/003/build.py'
+            base_script.parent.mkdir(parents=True)
+            base_script.write_text('print("old")\n')
             result = {'script': str(script), 'summary': 'Lower contrast should preserve the cell pattern.',
                       'changes': [change], 'addressed': []}
 
@@ -49,8 +128,9 @@ class RecoveryTests(unittest.TestCase):
             task.s['action'] = 'repair'
             write(directory / 'builds/004/build.json', {'failed_step': 'script', 'error': 'bad API'})
             result = {**result, 'summary': 'Corrected the API name.'}
-            with patch.object(task, 'model_call', side_effect=model):
+            with patch.object(task, 'model_call', side_effect=model) as repair_call:
                 task.creator()
+            self.assertNotIn('feedback', repair_call.call_args.args[1])
             self.assertEqual(task.s['revision_intent'], intent)
 
     def test_resume_replays_count_error_after_budget_exhaustion(self):
@@ -128,12 +208,13 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(manifest["validation"]["visual"]["status"], "failed")
             self.assertEqual(read(directory / "rounds.json")["delivered_build"], second)
 
-    def test_judged_ranking_counts_uncertain_as_unconfirmed(self):
+    def test_judged_ranking_prioritizes_unknown_differences_before_uncertainty(self):
         def row(number, difference, uncertain):
             return {"round": number, "build": str(number), "decision": "differences_observed",
                     "difference": difference, "uncertain": uncertain}
         candidates = [row(0, 4, 1), row(1, 2, 16), row(2, 3, 2), row(3, 3, 2)]
-        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 3)
+        self.assertEqual(runner.open_rubric.best_round(candidates)["round"], 1)
+        self.assertEqual(runner.open_rubric.best_round(candidates[2:])["round"], 3)
 
     def test_cooker_location_is_attached_to_repair_request(self):
         with TemporaryDirectory() as folder:

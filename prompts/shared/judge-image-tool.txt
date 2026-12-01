@@ -1,2 +1,1 @@
-
-Use the pmg read_image tool with each of these exact basenames:
+Inspect only the following supplied images using the pmg read_image tool with each exact basename, in the listed order: {{listing}}

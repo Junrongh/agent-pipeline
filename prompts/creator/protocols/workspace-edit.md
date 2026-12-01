@@ -1,0 +1,1 @@
+Use pmg edit_build(old_text, new_text) sequentially against the current supplied script. On a mismatch correct the tool input in this turn. Submit only the work record in final JSON. Describe effects briefly without quoting code, constructing a patch or reproducing tool inputs.

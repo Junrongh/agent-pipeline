@@ -1,6 +1,8 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -91,6 +93,9 @@ class PipelineStages(unittest.TestCase):
         seen = []
 
         def session(prompt, images, cwd, timeout, out, err):
+            if 'frozen_reference_package:' in prompt:
+                sent = json.loads(prompt.split('frozen_reference_package:\n', 1)[1].split('\n\nImages:', 1)[0])
+                self.assertEqual(set(sent['reference_card']), {'summaries', 'objects', 'checks'})
             seen.append((cwd, [path.name for path in images]))
             self.assertEqual(set(path.name for path in cwd.iterdir()), set(seen[-1][1]))
             out.write(json.dumps({'type': 'thread.started', 'thread_id': f'native-{len(seen)}'}) + '\n')
@@ -117,7 +122,16 @@ class PipelineStages(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root)
         self.assertEqual(len(seen), 3)
-        result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root)
+        clock = [time.monotonic()]
+        judge = stages.open_judge.judge
+        def judge_then_slow_postprocessing(*values, **kwargs):
+            feedback = judge(*values, **kwargs)
+            clock[0] += self.settings.wait_timeout_seconds + 1
+            return feedback
+        with patch.object(stages, 'time') as timer, \
+                patch.object(stages.open_judge, 'judge', side_effect=judge_then_slow_postprocessing):
+            timer.monotonic.side_effect = lambda: clock[0]
+            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root)
         self.assertEqual((result['status'], result['stop_reason']), ('ok', 'matches'))
         self.assertEqual(stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root), result)
         self.assertEqual(len(seen), 3)
@@ -167,6 +181,75 @@ class PipelineStages(unittest.TestCase):
         self.assertEqual(stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root), result)
         self.assertEqual(card['frozen_sha256'], original_hash)
         self.assertEqual(card['protocol_version'], open_rubric.PROTOCOL)
+
+    def test_minor_threshold_is_recorded_and_invalidates_review_cache(self):
+        self.fake_build('001')
+        layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'A slight boundary difference')
+        evaluation = {**base_answer('evaluate_frozen'), 'evaluations': [
+            {'check_id': 'R01', 'status': 'difference', 'candidate_evidence': 'Slightly wider lines',
+             'comparison': 'Small width difference', 'inspection_scope': 'Whole tile',
+             'suggestion': 'Slightly narrow lines', 'related_check_ids': [],
+             'evidence': 'sufficient', 'severity': 'minor', 'severity_reason': 'Overall structure preserved'}],
+            'layer_summaries': layers, 'render_analysis': layers}
+        answers = iter([card_answer(), evaluation])
+
+        def session(prompt, images, cwd, timeout, out, err):
+            out.write(json.dumps({'type': 'thread.started', 'thread_id': f'minor-{len(images)}'}) + '\n')
+            out.write(json.dumps({'type': 'item.completed', 'item': {'type': 'agent_message',
+                                  'text': json.dumps(next(answers))}}) + '\n')
+            return 0
+
+        args = (self.reference, 'codex', 'model', self.settings, session)
+        with patch.object(open_rubric, 'prompt', wraps=open_rubric.prompt) as prompts:
+            card = stages.prepare_card(self.attempt, *args, root=self.root)
+            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 0, root=self.root)
+        self.assertEqual([call.kwargs['image_access_mode'] for call in prompts.call_args_list], ['mcp', 'mcp'])
+        self.assertEqual(result['stop_reason'], 'only_minor_differences')
+        self.assertEqual(result['next'], [])
+        self.assertEqual(result['accept_minor_max'], 3)
+        done = read(self.attempt / 'builds/001/evaluation/done.json')
+        self.assertEqual(done['inputs']['accept_minor_max'], 3)
+        with self.assertRaisesRegex(ValueError, 'no longer matches its inputs'):
+            stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
+                                  replace(self.settings, accept_minor_max=0), session, card, None, 0, root=self.root)
+
+    def test_non_codex_card_and_judge_receive_only_mcp_image_instructions(self):
+        layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'lines')
+        evaluation = {**base_answer('evaluate_frozen'), 'evaluations': [{'check_id': 'R01', 'status': 'match'}],
+                      'layer_summaries': layers, 'render_analysis': layers}
+        for agent in ('claude', 'gemini'):
+            with self.subTest(agent=agent):
+                self.attempt = self.root / agent / 'attempt-1'
+                self.fake_build('001')
+                answers = iter([card_answer(), evaluation])
+                seen = []
+
+                def session(prompt, images, cwd, timeout, out, err):
+                    seen.append(prompt)
+                    self.assertEqual(prompt.count('pmg read_image'), 1)
+                    self.assertIn('reference: `reference.png`', prompt)
+                    self.assertNotIn(cwd.as_posix(), prompt)
+                    self.assertNotIn('{{listing}}', prompt)
+                    if len(images) == 2:
+                        self.assertIn('; render: `candidate.png`', prompt)
+                    answer = json.dumps(next(answers))
+                    if agent == 'claude':
+                        rows = [{'type': 'result', 'subtype': 'success', 'is_error': False,
+                                 'session_id': f'{agent}-{len(seen)}', 'result': answer}]
+                    else:
+                        rows = [{'type': 'init', 'session_id': f'{agent}-{len(seen)}'},
+                                {'type': 'message', 'role': 'assistant', 'content': answer},
+                                {'type': 'result', 'status': 'success'}]
+                    for row in rows:
+                        out.write(json.dumps(row) + '\n')
+                    return 0
+
+                settings = replace(self.settings, card_store=self.root / agent / 'cards', max_retries=0)
+                args = (self.reference, agent, 'model', settings, session)
+                card = stages.prepare_card(self.attempt, *args, root=self.root)
+                result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 0, root=self.root)
+                self.assertEqual(result['stop_reason'], 'matches')
+                self.assertEqual(len(seen), 2)
 
     def test_failed_recertification_preserves_current_delivery(self):
         self.fake_build('001')

@@ -1,18 +1,18 @@
 # PMG Agent Pipeline
 
-提示词目录、pipeline 各阶段的组合方式与连续会话行为见 [prompts/README.md](prompts/README.md)。材质 brief 入口为 `prompts/creator/material-brief.md`，PySBS 文档保留在 `docs/`。
+提示词目录、pipeline 各阶段的组合方式与连续会话行为见 [prompts/README.md](prompts/README.md)。材质 brief 入口为 `prompts/tasks/material-brief.md`，PySBS 文档保留在 `docs/`。
 
 Python 负责一个材质任务从参考图到可编辑 SBS 的全过程。Codex creator 默认在同一个真实会话中完成初稿、修复、修订和响应重试，每次调用通过原 session ID 续接；self-review 和 evaluator 使用独立会话。其他后端仍使用逐次独立会话。项目直接读取本目录的 `data/`，所有运行证据和页面写入本目录的 `output/`。
 
 Creator 交付的是使用 PySBS 构建并保存 SBS 的 `build.py`；执行脚本、SBS 校验、编译、渲染和交付复验均由 pipeline 完成。Creator 不重复执行或撰写技术验收检查，只在 pipeline 返回失败诊断时修复脚本。构图时说明主要视觉特征的空间作用范围与驱动来源；修订时围绕一个主要视觉问题记录原因假设、预期效果与需要保持的特征，收到下一轮渲染后再判断效果。
 
-持续 Codex 会话首次发送完整说明（含后续修订策略）；确认续接同一会话后，repair/revise 使用增量请求，不重复 PySBS 指南、材质 brief 和公共构图/修订规则，仍发送完整当前脚本、对应图片、反馈或失败诊断、输出协议及可用节点预览信息。独立会话保持完整 prompt，self-review 仍为独立调用；draft 响应重试保留完整说明。历史持续会话若缺少完整初始化标记，先补发一次完整说明。实际请求保存在各调用的 prompt.txt，call.json 的 prompt_mode 标明 full 或 incremental。
+持续 Codex 会话首次 draft 发送完整执行与构建说明（不含修订策略）；确认续接同一会话后，repair/revise 使用增量请求，不重复 PySBS 指南、材质 brief 和公共构图规则；每次 revise 在动态输入之后重新加载修订策略，仍发送完整当前脚本、对应图片、反馈或失败诊断、输出协议及可用节点预览信息。独立会话保持完整 prompt，self-review 仍为独立调用；draft 响应重试保留完整说明。历史持续会话若缺少完整初始化标记，先补发一次完整说明。实际请求保存在各调用的 prompt.txt，call.json 的 prompt_mode 标明 full 或 incremental。
 
-Frozen evaluator 的参考卡协议保持不变，新的候选评审使用 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；最佳轮次仍按原有状态计数排序。历史缺少影响程度的差异标为 unknown，不默认 major。只有全部 match 才能视觉通过；仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
+Frozen evaluator 的参考卡协议保持不变，新的候选评审使用 `pmg-open-reference-rubric-1113-evaluation-v2`。每项分别记录状态 `match/difference/uncertain`、差异影响 `major/minor/unknown`（无法判断差异的项为 `null`）和证据 `sufficient/insufficient`；`match` 的模型回复仍用精简格式。影响程度需有视觉依据，用于同根因建议合并后的修订优先级，不作为加权得分；最佳轮次按严重度排序：先比较 `major + unknown`，再比较 `major`，然后比较 `uncertain + minor`、`uncertain`，全部相同则选择较晚轮次。历史缺少影响程度的差异标为 unknown，不默认 major。全部 match 可以视觉通过；无 major、unknown、uncertain 且 minor 数不超过 `config/evaluator.yaml` 中的 `open_rubric.accept_minor_max`（默认 3，设为 0 则严格要求全部 match）也可在交付时通过。非末轮仍继续修订；末轮符合阈值时以 `only_minor_differences` 停止。仅剩 uncertain 时以 `evidence_insufficient` 停止，视觉状态为 `not_checked`，并保存 `evidence_requests`。当前未加入自动补证据阶段，也不将证据不足转换为盲目修改请求。新旧评审协议的结果应分开比较。
 
 在 self 和 judged 两种模式下，creator 每次视觉修订都会收到参考图、当前基础 build 的完整 `build.py` 和该脚本实际生成的渲染图。请求中标明两张图的角色；如果沿用更早一轮的评审建议，反馈会标明其来源 build。
 
-初稿返回完整的 `build.py`。独立 creator 的视觉修订和技术修复在响应的 `diff` 字段中返回单文件 unified diff。新建的 continuous attempt 使用 `workspace_edit`：每次 revise 从选中的成功 build 复制脚本，每次 repair 从实际失败的 build 复制脚本。Creator 通过 PMG 的 `edit_build(old_text, new_text)` 修改本次调用的副本，每次替换需要唯一匹配。最终 JSON 只含 `summary`、`changes` 和 `addressed`。Runner 验证回复并归档原始 `base.py`、自动生成的 `build.diff` 和最终 `build.py`。合法的无改动修订产生空补丁；重试重新复制基线。历史 unified diff attempt 续跑沿用原协议。Self-review 始终使用独立会话。
+初稿返回完整的 `build.py`。独立 creator 的视觉修订和技术修复在响应的 `diff` 字段中返回单文件 unified diff。新建的 continuous attempt 使用 `workspace_edit`：每次 revise 从选中的成功 build 复制脚本，每次 repair 从实际失败的 build 复制脚本。Creator 通过 PMG 的 `edit_build(old_text, new_text)` 修改本次调用的副本，每次替换需要唯一匹配。最终 JSON 只含 `summary`、`changes` 和 `addressed`。Runner 验证回复并归档原始 `base.py`、自动生成的 `build.diff` 和最终 `build.py`。合法的无改动修订产生空补丁，记录 `unchanged_revision` 后直接进入交付，不重复构建或消耗下一轮模型调用；是否视觉通过仍取决于已有评审。重试重新复制基线。历史 unified diff attempt 续跑沿用原协议。Self-review 始终使用独立会话。
 
 Codex creator 默认可在视觉修订时自行查看中间节点。修订提示列出基础图的输出 ID、节点类型及各输入的直接上游。Creator 可以直接改图，也可以用 `preview_node(output_id)` 在 SBS 副本上渲染指定节点。预览不占修订轮次；同一 attempt 的同一 build 和输出共用一张预览。调用保存在该次模型调用的 `tools.jsonl`，其中的 `image` 路径相对于 attempt 目录。
 
@@ -29,14 +29,14 @@ Windows 原生 Codex 运行包必须同时包含同版本的 `codex.exe` 和 `co
 ```powershell
 $py = (Get-Command python).Source
 $env:PYTHONPATH = (Resolve-Path src).Path
-& $py -m pmg_agent run codex --reference data/mini-test/0011.jpg --prompt-file prompts/creator/material-brief.md --evaluator 1 --output-version trial-01
+& $py -m pmg_agent run codex --reference data/mini-test/0011.jpg --prompt-file prompts/tasks/material-brief.md --evaluator 1 --output-version trial-01
 ```
 
 `--evaluator 1` 使用 Frozen open-rubric 评审，支持 Codex、Claude 和 Gemini。`--evaluator 0` 使用 creator 后端的独立自评会话，也支持 DSH。默认包括初稿 round 0 和最多 6 次视觉修订；`--max-rounds 0` 只评初稿。默认 creator 时间预算 1800 秒，技术修复上限 6 次，creator 与自评合计上限 30 次。逐轮 judge、制卡和自评分别计时。
 
 - 在命令末尾加 `--preview-prompt` 可离线查看初稿的实际 prompt。
 - 加 `--resume` 并使用相同的运行参数继续当前 attempt。`--attempt 2` 为同一材质显式开始第二次实验。配置、输入、模板或预算发生变化时使用新 attempt 或新输出版本。
-- 技术修复预算耗尽后，从先前通过构建的评审轮中选择候选，按质量顺序逐个复验，交付首个复验通过的 build。self 回退遵循相邻轮的优劣比较；无法直接比较的候选优先选重大问题少、总问题少的轮次。judged 优先选 `difference + uncertain` 最少的轮次，同数时先选 `difference` 较少的，再选较晚轮次。缺少有效 judge 结果的候选只在预算回退且已无可交付的已评候选时考虑，视觉状态记为 `not_checked`。回退原因和触发失败的 build 保存在 manifest 与 rounds.json。
+- 技术修复预算耗尽后，从先前通过构建的评审轮中选择候选，按质量顺序逐个复验，交付首个复验通过的 build。self 回退遵循相邻轮的优劣比较；无法直接比较的候选优先选重大问题少、总问题少的轮次。judged 按上述严重度优先级选优，最后以较晚轮次打破平局。缺少有效 judge 结果的候选只在预算回退且已无可交付的已评候选时考虑，视觉状态记为 `not_checked`。回退原因和触发失败的 build 保存在 manifest 与 rounds.json。
 - 构建、视觉评审和交付状态分别保存在 manifest。返回码 0 表示该 attempt 成功且通过该模式的视觉验收；返回码 1 可以表示技术错误，也可以表示程序正常完成、视觉验收失败。两者可由 manifest 的 `validation`、`errors` 和 `delivered_build` 区分。
 
 ## 安装、模型与凭据

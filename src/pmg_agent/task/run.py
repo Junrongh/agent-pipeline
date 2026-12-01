@@ -26,7 +26,7 @@ def resolve_evaluator(reference, mode=0, agent=None, model=None, session=None, r
     Mode 0 (default) is no evaluator at all: the agent judges its own rounds. Mode 1 is the open-rubric evaluator
     (rubric-1113): the creating agent's own CLI and model judge each round in a fresh read-only session against the
     reference's frozen card (evaluator/cards.py), and that judge replaces the agent's own review (`review: replaced`):
-    the agent only records its work, and the round with the fewest observed differences is delivered
+    the agent only records its work, and the round with the best severity-aware rank is delivered
     (`delivered_by: judge`, so the agent's `deliver_round` choice is off). It is refused (ValueError, before any agent
     starts) when the agent cannot judge, the evaluator config is unusable or the card is stale.
     `reference` is the reference image file, `model` the agent's configured model (looked up from config/llm.yaml
@@ -66,6 +66,7 @@ def resolve_evaluator(reference, mode=0, agent=None, model=None, session=None, r
     mapping = {'enabled': True, 'mode': 'open-rubric', 'judge_agent': agent, 'judge_model': model,
                'library_version': open_rubric.VERSION, 'rubric_version': open_rubric.RUBRIC_VERSION,
                'match_mode': card['match_mode'] if card else settings.match_mode,
+               'accept_minor_max': settings.accept_minor_max,
                'wait_timeout_seconds': settings.wait_timeout_seconds, 'deliver_round': False,
                'review': 'replaced', 'delivered_by': 'judge'}
     if card:

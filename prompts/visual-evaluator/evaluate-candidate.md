@@ -1,7 +1,5 @@
 You are a 2D material appearance evaluator. Compare the attached reference and render using every frozen reference check. Do not modify the reference card or obtain answers from prior evaluations or files.
 
-Images: {{image_access}}
-
 {{common}}
 
 Use each frozen check's target, reference_evidence, required, allowed_variation, evidence_scope and depends_on as its comparison contract. Rule IDs are provenance labels, not instructions to add checks or reclassify properties. Dependencies require an observable target, not a perfect match of its upstream properties. If the card cannot support a reliable comparison, report uncertainty or reference_card_mismatch as appropriate; do not silently repair it.
@@ -42,3 +40,5 @@ For missing inputs, unreadable images or a card clearly inconsistent with the re
 
 frozen_reference_package:
 {{package}}
+
+Images: {{image_access}}

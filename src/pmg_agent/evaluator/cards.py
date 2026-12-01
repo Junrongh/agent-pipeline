@@ -82,7 +82,9 @@ def _create(store, stem, reference_path, reference_sha256, agent, model, setting
     try:
         images = open_judge.write_images(folder, Path(reference_path))
         rule_table = open_rubric.rules()
-        prompt = open_rubric.prompt('card', agent, [(role, path.as_posix()) for role, path in images], settings.match_mode)
+        access_mode = getattr(session, 'image_access_mode', 'files')
+        prompt = open_rubric.prompt('card', agent, [(role, path.as_posix()) for role, path in images],
+                                    settings.match_mode, image_access_mode=access_mode)
         try:
             data = open_judge.call(session, agent, settings, folder, prompt, [path for _, path in images],
                                    lambda answer: open_rubric.raise_for(open_rubric.card_errors(answer, rule_table)),

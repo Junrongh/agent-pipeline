@@ -5,7 +5,7 @@ became of the judge's improvements). The runner's worker writes the review of ea
 feedback (builds/<n>/evaluation/review.json, evaluator/review.py): observations, comparison with the previous
 reviewed round, continue/stop and the next suggestions, all derived from the judge's validated result. This module
 checks the work records against the reviews, gates builds on both, picks the delivered round (the reviewed round with
-the fewest differences, then the fewest uncertain checks, then the later one) and joins work records and reviews into
+the best severity-aware rank, then the later one) and joins work records and reviews into
 rounds.json. rounds.py dispatches here when
 `RoundRules.replaced` is set; mode 0 never reaches this module.
 """
@@ -146,14 +146,16 @@ def delivered(workspace, rules):
 def verdict(workspace, rules):
     """Visual acceptance from the judge: (status, delivered round or None).
 
-    Passed only with all checks matching; failed with confirmed differences; not_checked with only unresolved
+    Passed with all checks matching or bounded minor-only differences; not_checked with only unresolved
     evidence, no ok review, or an invalidly ended task."""
     entries, _ = load_records(workspace, rules)
     chosen = _delivered(entries, rules)
     if chosen is None:
         return 'not_checked', None
     review = next(entry['review'] for entry in entries if entry['round'] == chosen['round'])
-    return open_rubric.visual_status(review['ranking_row']), chosen['round']
+    accept_minor_max = (rules.evaluator.get('accept_minor_max', open_rubric.DEFAULT_ACCEPT_MINOR_MAX)
+                        if isinstance(rules.evaluator, dict) else open_rubric.DEFAULT_ACCEPT_MINOR_MAX)
+    return open_rubric.visual_status(review['ranking_row'], accept_minor_max=accept_minor_max), chosen['round']
 
 
 def _overview(joined, chosen):

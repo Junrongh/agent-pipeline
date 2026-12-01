@@ -4,7 +4,7 @@ This reference covers pysbs 2021.2.2 as shipped with the SAT. The examples have 
 
 ## build.py skeleton
 
-`build.py` sits at the root of the task cwd and is run by the build command (do not run it yourself or call sbscooker/sbsrender). `new_document()` returns a context with the `sbs://` library path configured, the document and the graph; the document is saved where the build command expects it.
+`build.py` sits at the root of the task cwd and is run by the pipeline (do not run it yourself or call sbscooker/sbsrender). `new_document()` returns a context with the `sbs://` library path configured, the document and the graph; the document is saved where the pipeline expects it.
 
 ```python
 from pysbs import sbsenum, sbslibrary
@@ -79,13 +79,13 @@ Notes:
 
 - `UNIFORM` is grayscale by default. To output a colour, set `COLOR_MODE: sbsenum.ColorModeEnum.COLOR` and then `OUTPUT_COLOR: [r, g, b, a]` (0–1). Otherwise it outputs grayscale 0, and a multiply blend turns the whole image black.
 - All colours are `[r, g, b, a]` in 0–1.
-- Do not set `OUTPUT_SIZE`; the build command fixes the render size at 512×512.
+- Do not set `OUTPUT_SIZE`; the pipeline fixes the render size at 512×512.
 
 ## Library nodes
 
 > **Hard constraint — clamped parameter ranges:** The pipeline validates library-instance parameters against the installed library graph's slider bounds and fails the `parameters` step before compilation if a value is outside `[min, max]` when `clamp=True` (for example, `noise_bnw_spots_1` clamps `scale` to `[1, 8]`; `scale=16` fails). Always call `describe_library(name)` to verify parameter ranges before introducing a new library node, setting a previously unqueried parameter, or raising a `scale` parameter during `revise`. Keep values within the reported clamped bounds; do not infer limits from another noise node or wait for `repair` to discover them. Unclamped slider bounds are not hard limits.
 
-`describe_library` reports slider `min`, `max`, and `clamp` alongside parameter types and defaults. These are available through the documented PySBS `SBSParamInput.getMinValue()`, `getMaxValue()`, and `getClamp()` methods (see [parameter reference](pysbs-reference/graph.inputparameters.md)). A missing bound (`None`) is not a verified numeric limit.
+`describe_library` reports slider `min`, `max`, and `clamp` alongside parameter types and defaults. These are available through the documented PySBS `SBSParamInput.getMinValue()`, `getMaxValue()`, and `getClamp()` methods (inspectable via `query_pysbs_docs("SBSParamInput")`). A missing bound (`None`) is not a verified numeric limit.
 
 A library package and its graph are not always named the same; for example the graph in `pattern_brick_1.sbs` is `brick_1`. Do not guess names or parameters. Call these MCP tools through the agent tool interface; these examples are not Python code for `build.py` or shell commands:
 

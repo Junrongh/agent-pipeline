@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -68,6 +67,10 @@ class ModelCallTests(unittest.TestCase):
             calls.run_agent_call('repair', base_script=script, **self.args)
         self.assertEqual((self.args['call_dir'] / 'base.py').read_bytes(), script.read_bytes())
         self.assertIn('unknown node', self.prompt)
+        self.assertIn('# exact\npass\n', self.prompt)
+        self.assertNotIn('\r', self.prompt)
+        self.assertNotIn(b'\r', (self.args['call_dir'] / 'prompt.txt').read_bytes())
+        self.assertEqual((self.args['call_dir'] / 'build.py').read_bytes(), b'# exact\nprint(1)\n')
         self.assertLess(self.prompt.index('# pysbs quick reference'), self.prompt.index('Return one JSON object matching this schema'))
         self.assertLess(self.prompt.index('Return one JSON object matching this schema'), self.prompt.index('Action inputs:'))
         self.assertLess(self.prompt.index('Image attachments (role, name)'), self.prompt.index('Exact base build.py:'))
@@ -269,7 +272,7 @@ class ModelCallTests(unittest.TestCase):
         self.assertIn('keep unrelated structure, random seeds', self.prompt)
         self.assertIn('Do not flatten texture', self.prompt)
         archive = self.args['call_dir']
-        self.assertEqual((archive / 'prompt.txt').read_bytes(), self.prompt.replace('\n', os.linesep).encode('utf-8'))
+        self.assertEqual((archive / 'prompt.txt').read_bytes(), self.prompt.encode('utf-8'))
         self.assertEqual(json.loads((archive / 'call.json').read_text())['prompt_mode'], 'incremental')
         (archive / 'result.json').unlink()
         recovered = calls.recover_agent_call('revise', archive, self.args['context'], self.args['config'])
@@ -305,7 +308,8 @@ class ModelCallTests(unittest.TestCase):
         with patch.object(calls, 'launch_session', self.mock_cli):
             calls.run_agent_call('revise', base_script=base, render=self.reference, **self.args)
         self.assertNotIn('# pysbs quick reference', self.prompt)
-        self.assertIn('## Visual revision strategy', self.prompt)
+        self.assertNotIn('## Visual revision strategy', self.prompt)
+        self.assertIn('Revision reminders (established strategy applies)', self.prompt)
         self.assertEqual(json.loads((self.args['call_dir'] / 'call.json').read_text())['prompt_mode'], 'incremental')
 
     def test_continuous_revision_requires_existing_session(self):

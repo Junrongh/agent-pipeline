@@ -4,7 +4,7 @@ Choose a procedural representation before choosing individual nodes. Where mater
 
 For element-based patterns, distinguish internal appearance, coverage or silhouette, and arrangement. Preserve separate masks, alpha, or element information when needed to express gaps, overlap, interleaving, or localized variation. A visible fragment need not be the complete generating element. For continuous patterns, identify the fields, transformations, and operations that produce their organization. Pre-clipping and direct geometric construction are valid when they preserve the required relationships under the intended controls.
 
-Define the main visual controls and the relationships they must preserve. Keep dependent quantities consistent. Distinguish controls that work in the exported graph from constants that require rebuilding the script. Exposing one parameter does not automatically update related constants.
+Define the main visual controls and the relationships they must preserve. Expose 2-5 high-impact library-instance controls (such as repeat scale, colour/texture balance, or random seed) via `expose_parameter(...)` when the chosen library nodes support exposure; keep interdependent structural constants in script only when built-in filters or coupled geometry prevent safe graph-level exposure. Keep dependent quantities consistent, and note that exposing one parameter does not automatically update related script constants.
 
 Separate variations when they have different spatial support or visual roles. Keep them attached to the relevant elements, boundaries, gaps, or substrate; do not add unsupported layers. Use a single grayscale-to-colour mapping when sufficient, and typed colour layers and masks when independent appearance or coverage requires them.
 

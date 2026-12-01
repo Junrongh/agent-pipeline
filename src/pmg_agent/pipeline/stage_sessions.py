@@ -13,7 +13,6 @@ from ..evaluator import session as native
 from ..task.delivery import digest
 from ..usage.native import root_ids
 from .calls import _redactor
-from ..prompt_templates import read_prompt
 from .state import now, read, write
 
 
@@ -54,6 +53,8 @@ def _redact(text):
 
 class RecordedSession:
     """Adapt the existing open-judge callback, isolating each retry's cwd and journaling before dispatch."""
+
+    image_access_mode = 'mcp'
 
     def __init__(self, session, attempt, action, agent, model, root, inputs, *, deadline=None, config=None):
         self.session = session
@@ -145,9 +146,6 @@ class RecordedSession:
         return False
 
     def __call__(self, prompt, images, folder, timeout, stdout, stderr):
-        if self.agent != 'codex':
-            names = ', '.join(Path(image).name for image in images)
-            prompt += read_prompt('shared/judge-image-tool.txt') + ' ' + names
         stable_prompt = prompt
         for image in images:
             stable_prompt = stable_prompt.replace(Path(image).as_posix(), Path(image).name)
@@ -175,7 +173,7 @@ class RecordedSession:
                 staged.append(dest)
                 prompt = prompt.replace(source.as_posix(), dest.as_posix())
             attachments = [{'name': path.name, 'sha256': digest(path)} for path in staged]
-            (directory / 'prompt.txt').write_text(prompt, encoding='utf-8')
+            (directory / 'prompt.txt').write_text(prompt, encoding='utf-8', newline='\n')
             write(directory / 'attachments.json', attachments)
             record['prompt_sha256'] = digest(directory / 'prompt.txt')
             record['timeout_seconds'] = timeout

@@ -86,7 +86,7 @@ def call(session, agent, settings, folder, prompt, images, validate, name, conte
     """One judge call in `folder`: write prompt.txt, run the sessions, archive prompt, logs and call-record.json to `out`.
 
     Returns the validated answer; raises RuntimeError when no session produced one."""
-    (folder / 'prompt.txt').write_text(prompt, encoding='utf-8')
+    (folder / 'prompt.txt').write_text(prompt, encoding='utf-8', newline='\n')
     record = {'agent': agent, 'library_version': open_rubric.VERSION, 'started_at': now(), 'attempts': [],
               'accepted': False, 'final_error': None}
     out.mkdir(exist_ok=True)
@@ -121,8 +121,10 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
     folder = judge_folder(workspace, name)
     images = write_images(folder, reference_path, snapshot)
     reference_card = card['package']['reference_card']
+    access_mode = getattr(session, 'image_access_mode', 'files')
     prompt = open_rubric.prompt('evaluate', agent, [(role, path.as_posix()) for role, path in images],
-                                card['match_mode'], card['package'])
+                                card['match_mode'], open_rubric.judge_package(card['package']),
+                                image_access_mode=access_mode)
     out = temporary / 'judge'
     out.mkdir()
     data = call(session, agent, settings, folder, prompt, [path for _, path in images],

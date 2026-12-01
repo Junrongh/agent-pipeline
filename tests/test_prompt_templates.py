@@ -13,6 +13,112 @@ from pmg_agent.evaluator import open_rubric
 
 
 class PromptTemplateTests(unittest.TestCase):
+    def test_feedback_compaction_preserves_evidence_and_archived_input(self):
+        review = {key: 'audit' for key in ('source', 'judge_agent', 'judge_model', 'rubric_version',
+                                         'library_version', 'protocol_version', 'feedback_sha256', 'severities')}
+        review.update(statuses={'R1': 'match', 'R2': 'difference', 'R3': 'uncertain'},
+                      observations=[{'criterion': 'R2', 'suggestion': 'Preserve gaps'}])
+        metrics = dict(interpretation='long guidance', version=1, reference_sha256='a', render_sha256='b',
+                       emd=0.2, texture={'interpretation': 'texture guidance', 'version': 1, 'ratio': 0.9})
+        context = {'feedback': {'review': review, 'color_metrics': metrics}}
+        before = json.dumps(context, sort_keys=True)
+        compact = _prompt_context(context)['feedback']
+        self.assertEqual(compact['color_metrics'], {'emd': 0.2, 'texture': {'ratio': 0.9}})
+        self.assertEqual(compact['review'], {'statuses': {'R2': 'difference', 'R3': 'uncertain'},
+                                            'observations': review['observations']})
+        self.assertEqual(json.dumps(context, sort_keys=True), before)
+
+    def test_action_schema_preserves_review_decision_without_assuming_round_zero(self):
+        for action in ('draft', 'repair', 'revise'):
+            self.assertNotIn('suggestion_id', _schema(action)['$defs'])
+        self.assertEqual(_schema('draft')['properties']['addressed']['maxItems'], 0)
+        validator = Draft202012Validator(_schema('self-review'))
+        later = {'observations': [], 'versus_previous': {'overall': 'better', 'improved': [], 'regressions': []},
+                 'decision': 'stop', 'stop_reason': 'matches', 'next': []}
+        validator.validate(later)
+        validator.validate({**later, 'versus_previous': None})
+        self.assertFalse(validator.is_valid({**later, 'decision': 'continue'}))
+        self.assertFalse(validator.is_valid({**later, 'stop_reason': None}))
+
+    def test_judge_package_is_a_view_and_templates_own_their_order(self):
+        from tests.test_pipeline_stages import card_answer
+        package = card_answer()
+        frozen = open_rubric.sha256(open_rubric.canonical(package))
+        view = open_rubric.judge_package(package)
+        self.assertEqual(set(view), {'reference_card', 'observation_scope', 'assumptions', 'evidence_limitations'})
+        self.assertEqual(set(view['reference_card']), {'summaries', 'objects', 'checks'})
+        self.assertEqual(view['reference_card']['checks'], package['reference_card']['checks'])
+        self.assertEqual(open_rubric.sha256(open_rubric.canonical(package)), frozen)
+        for name in ('reference-card.md', 'evaluate-candidate.md'):
+            text = open_rubric.read_prompt(name)
+            self.assertEqual(open_rubric._stage_template(name), text)
+            self.assertTrue(text.rstrip().endswith('Images: {{image_access}}'))
+        self.assertNotIn('Assign each property', open_rubric.read_prompt('common.md'))
+        self.assertIn('Assign each property', open_rubric.read_prompt('reference-card.md'))
+        names = ('reference-card.md', 'evaluate-candidate.md')
+        before = [open_rubric.template_sha256(name) for name in names]
+        read_prompt = open_rubric.read_prompt
+        with patch.object(open_rubric, 'read_prompt', side_effect=lambda name: read_prompt(name) +
+                          ('\nChanged rubric' if name == 'rubric.md' else '')):
+            after = [open_rubric.template_sha256(name) for name in names]
+        self.assertNotEqual(before[0], after[0])
+        self.assertEqual(before[1], after[1])
+
+    def test_creator_action_protocol_and_session_matrix(self):
+        brief = 'brief {{literal}}'
+        base = 'print("{{script_literal}}")\n'
+        context = {'diagnostic': 'current failure', 'expected': ['r0-s1']}
+        for agent in ('codex', 'claude', 'gemini', 'dsh'):
+            for action in ('draft', 'repair', 'revise', 'self-review'):
+                editing = action in ('repair', 'revise')
+                for workspace in ((False, True) if editing else (False,)):
+                    for incremental in ((False, True) if editing and agent == 'codex' else (False,)):
+                        with self.subTest(agent=agent, action=action, workspace=workspace, incremental=incremental):
+                            prompt = _prompt(action, agent, brief, [('reference', 'ref.png')],
+                                             context, base if editing else None,
+                                             workspace=workspace, incremental=incremental)
+                            full_creator = not incremental and action != 'self-review'
+                            self.assertEqual('Your deliverable is build.py:' in prompt, full_creator)
+                            self.assertEqual('Material brief:\n' + brief + '\n' in prompt, full_creator)
+                            self.assertEqual('## Procedural construction' in prompt,
+                                             full_creator and action in ('draft', 'revise'))
+                            self.assertEqual('Continue the existing material task' in prompt, incremental)
+                            self.assertEqual('mcp__pmg namespace' in prompt, full_creator and agent == 'codex')
+                            self.assertEqual('pmg edit_build(old_text, new_text)' in prompt, editing and workspace)
+                            self.assertEqual('Put a single unified diff' in prompt, editing and not workspace)
+                            self.assertEqual('return an empty diff string' in prompt, editing and not workspace)
+                            self.assertEqual('Exact base build.py:\n' + base + '\n' in prompt, editing)
+                            self.assertIn('Action inputs:\n' + json.dumps(context) + '\n', prompt)
+                            self.assertEqual(prompt.count('## Visual revision strategy'), int(action == 'revise'))
+                            if action == 'repair':
+                                self.assertEqual(prompt.count('Limit changes to the fault'), 1)
+                                self.assertIn('changes remains the cumulative record', prompt)
+                                self.assertIn('Do not retain done when the relevant edit was undone', prompt)
+                            if action == 'revise':
+                                self.assertIn('An intentional unchanged revision is valid', prompt)
+                                self.assertTrue(prompt.endswith('measurements alone do not establish visual success.'))
+                            fields = _schema(action, workspace=workspace)['properties']
+                            if editing:
+                                self.assertEqual('diff' in fields, not workspace)
+                                self.assertNotIn('script', fields)
+                            elif action == 'draft':
+                                self.assertIn('script', fields)
+
+    def test_judge_image_access_matches_transport(self):
+        images = [('reference', '/staging/reference.png'), ('candidate', '/staging/candidate.png')]
+        for agent in ('claude', 'gemini'):
+            for phase in ('card', 'evaluate'):
+                with self.subTest(agent=agent, phase=phase):
+                    prompt = open_rubric.prompt(phase, agent, images, 'texture', {}, image_access_mode='mcp')
+                    self.assertIn('reference: `reference.png`; candidate: `candidate.png`', prompt)
+                    self.assertEqual(prompt.count('pmg read_image'), 1)
+                    self.assertNotIn('/staging/', prompt)
+                    self.assertNotIn('{{listing}}', prompt)
+            self.assertIn('/staging/reference.png', open_rubric.image_access(agent, images))
+        self.assertIn('image 1: reference', open_rubric.image_access('codex', images, access_mode='mcp'))
+        with self.assertRaisesRegex(ValueError, 'access_mode'):
+            open_rubric.image_access('claude', images, access_mode='invalid')
+
     def test_english_rubric_preserves_all_rule_identifiers(self):
         sizes = {'S1': 5, 'S2': 6, 'S3': 4, 'C1': 3, 'C2': 3, 'C3': 3, 'T1': 3, 'T2': 3, 'T3': 4}
         expected = {f'{entry}.{chr(97 + i)}' for entry, size in sizes.items() for i in range(size)}
@@ -55,7 +161,7 @@ class PromptTemplateTests(unittest.TestCase):
         validator.validate(dict(suggestion, action='tune_parameters', module='cells'))
         archived = json.loads((PROMPTS.parent / 'src/pmg_agent/rounds/round.schema.json').read_text(encoding='utf-8'))
         Draft202012Validator({**archived['properties']['next']['items'], '$defs': archived['$defs']}).validate(suggestion)
-        brief = (PROMPTS / 'creator/material-brief.md').read_text(encoding='utf-8')
+        brief = (PROMPTS / 'tasks/material-brief.md').read_text(encoding='utf-8')
         prompt = _prompt('self-review', 'codex', brief, [], {}, None)
         self.assertNotIn('S1 primary unit morphology', prompt)
         self.assertNotIn('## Shared visual terminology', prompt)

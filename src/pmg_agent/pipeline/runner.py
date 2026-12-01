@@ -35,7 +35,8 @@ from .state import case_lock, now, read, write
 def _fingerprint(args, reference, brief, config, model, version):
     assets = [ROOT / args.config, ROOT / "config/evaluator.yaml", ROOT / "config/designer.yaml",
               ROOT / "docs/PYSBS-GUIDE.md",
-              *sorted(p for p in (ROOT / "prompts").rglob("*") if p.is_file() and p.name != "README.md")]
+              *sorted(p for name in ("creator", "shared", "visual-evaluator" if args.evaluator else "review")
+                      for p in (ROOT / "prompts" / name).rglob("*") if p.is_file() and p.name != "README.md")]
     assets.extend(p for p in {ROOT / "config/local.yaml", (ROOT / args.config).parent / "local.yaml"} if p.is_file())
     return {"agent": args.agent, "attempt": args.attempt, "model": model, "version": version,
             "provider": config[AGENT_SECTIONS[args.agent]]["provider"], "judged": bool(args.evaluator),
@@ -44,11 +45,6 @@ def _fingerprint(args, reference, brief, config, model, version):
             "max_calls": args.max_calls, "max_repairs": args.max_repairs, "call_retries": args.call_retries,
             "timeout_seconds": args.timeout_seconds, "creator_experiment": config.get("_creator_experiment"),
             "assets": {p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else p.name: digest(p) for p in assets}}
-
-
-def _edit_templates():
-    paths = [Path("prompts/creator") / f"{action}-workspace.md" for action in ("revise", "repair")]
-    return {path.as_posix(): digest(ROOT / path) for path in paths}
 
 
 def _provenance(agent, config):
@@ -238,7 +234,7 @@ class Attempt:
                     "source_build": previous["build"], "result_build": base["build"],
                     "intent": base.get("revision_intent"),
                     "changes": base["changes"], "addressed": base["addressed"]}
-        if s["rounds"]:
+        if action == "revise" and s["rounds"]:
             context["feedback"] = {"source_build": s.get("feedback_source"),
                                    "review": s["rounds"][-1]["review"], "pending": s["expected"],
                                    "color_metrics": s["rounds"][-1].get("color_metrics",
@@ -254,6 +250,14 @@ class Attempt:
         expected = sorted(x["id"] for x in s["expected"])
         if sorted(x["suggestion"] for x in work["addressed"]) != expected:
             raise ValueError("work record does not address each pending suggestion exactly once")
+        if action == "revise" and script.read_bytes() == attachments["base_script"].read_bytes():
+            self.save(phase="delivery",
+                      unchanged_revision={"stop_reason": "unchanged_revision", "call": s["pending"],
+                                          "base_build": context["base_build"],
+                                          "summary": result.get("summary"), **work},
+                      creator_call=s["pending"], pending=None, retry=0)
+            self.write_rounds()
+            return
         # Keep the visual intent through technical repairs so the next revision can assess it.
         intent = ({"base_build": context["base_build"], "summary": result.get("summary"), **work}
                   if action in ("draft", "revise") else s.get("revision_intent"))
@@ -275,7 +279,14 @@ class Attempt:
                 raise ValueError(f'technical repair budget exhausted at build {s["build"]}: {result.get("error")}')
             self.save(phase="creator", action="repair", repairs=s["repairs"] + 1)
         elif result.get("repeat_of"):
-            self.save(phase="creator", action="revise")
+            if s["rounds"]:
+                self.save(phase="delivery",
+                          unchanged_revision={"stop_reason": "unchanged_revision", "call": s.get("creator_call"),
+                                              "build": s["build"], "base_build": result["repeat_of"],
+                                              "summary": s.get("summary"), **(s.get("work") or {})})
+                self.write_rounds()
+            else:
+                raise ValueError(f'build {s["build"]} unexpectedly repeated {result["repeat_of"]} without prior rounds')
         else:
             self.save(phase="review")
 
@@ -335,6 +346,7 @@ class Attempt:
         rows = self.s["rounds"]
         write(self.directory / "rounds.json", {"rounds": rows, "max_rounds": self.snap["max_rounds"],
               **({"fallback": self.s["fallback"]} if "fallback" in self.s else {}),
+              **({"unchanged_revision": self.s["unchanged_revision"]} if "unchanged_revision" in self.s else {}),
               "final_round": rows[-1]["round"] if rows else None, "delivered_round": chosen["round"] if chosen else None,
               "delivered_build": chosen["build"] if chosen else None})
         builds = [read(p) for p in sorted((self.directory / "builds").glob("[0-9]*/build.json"))]
@@ -352,6 +364,9 @@ class Attempt:
             return ranked if fallback else ranked[:1]
         if fallback:
             return _rank_self_candidates(rows)
+        if rows and (rows[-1]["stop_reason"] not in records.ACCEPTING
+                     or (rows[-1]["review"].get("versus_previous") or {}).get("overall") == "worse"):
+            return _rank_self_candidates(rows)[:1]
         return rows[-1:]
 
     def deliver(self, manifest):
@@ -378,7 +393,9 @@ class Attempt:
         visual = "passed" if chosen["stop_reason"] in records.ACCEPTING else "failed"
         if self.snap["judged"]:
             review = chosen["review"]
-            visual = "not_checked" if review["status"] != "ok" else open_rubric.visual_status(review["ranking_row"])
+            visual = ("not_checked" if review["status"] != "ok"
+                      else open_rubric.visual_status(review["ranking_row"],
+                                                     accept_minor_max=self.settings.accept_minor_max))
         technical = read(self.directory / "builds" / build / "build.json")
         prefix = self.directory.relative_to(self.case).as_posix()
         manifest["pmg"].update(path=f"{self.case.name}.sbs", graph_id=technical["graph"])
@@ -392,6 +409,7 @@ class Attempt:
         if self.snap["judged"]:
             card = self.card_future.result()
             manifest["run"]["evaluator"].update(rubric_sha256=card["frozen_sha256"], judge_model=self.snap["model"],
+                                                accept_minor_max=self.settings.accept_minor_max,
                                                 card=(self.directory / "card.json").relative_to(ROOT).as_posix())
         diagnostics = delivery_diagnostics(self.case, manifest)
         if diagnostics["errors"]:
@@ -444,8 +462,6 @@ def run_pipeline(args):
             if not disable_preview and experiment != 'node-preview':
                 inputs['node_preview'] = saved_preview
             snapshot = {**snapshot, 'node_preview': saved_preview}
-            if snapshot.get('edit_protocol') == 'workspace_edit':
-                inputs['assets'].update(_edit_templates())
             if any(snapshot.get(k) != v for k, v in inputs.items()):
                 raise ValueError("resume inputs, budget, model configuration or templates changed")
             state = read(attempt / "state.json")
@@ -457,8 +473,6 @@ def run_pipeline(args):
             if latest and prior and prior["status"] == "running":
                 raise ValueError("resume the interrupted active attempt before starting a new one")
             protocol = 'workspace_edit' if experiment == 'continuous' else 'unified_diff'
-            if protocol == 'workspace_edit':
-                inputs['assets'].update(_edit_templates())
             snapshot = {**inputs, **_provenance(args.agent, config), 'edit_protocol': protocol}
             state = initial
             attempt.parent.mkdir(parents=True, exist_ok=True)
@@ -475,13 +489,16 @@ def run_pipeline(args):
         shutil.copyfile(reference, frozen)
         write(case / "manifest.json", manifest)
         run = None
+        pool = None
         try:
             settings = evaluator_config.load().open_rubric
             toolchain = load_toolchain()
             if importlib.util.find_spec("pysbs") is None:
                 raise ValueError("PySBS missing in the active Python interpreter")
             run = Attempt(case, attempt, state, snapshot, config, frozen, toolchain, settings)
-            with ThreadPoolExecutor(max_workers=1) as pool:
+            if snapshot["judged"]:
+                pool = ThreadPoolExecutor(max_workers=1)
+            try:
                 if snapshot["judged"]:
                     run.card_future = pool.submit(prepare_card, attempt, frozen, args.agent, model, settings, run.session,
                                                   root=ROOT, stem=case.name, config=config)
@@ -495,6 +512,13 @@ def run_pipeline(args):
                     else:
                         raise ValueError(f'unknown persisted phase: {state["phase"]}')
                 run.deliver(manifest)
+            except BaseException:
+                if pool is not None:
+                    pool.shutdown(wait=False, cancel_futures=True)
+                raise
+            else:
+                if pool is not None:
+                    pool.shutdown(wait=True)
         except (Exception, KeyboardInterrupt) as error:
             if run and state["phase"] != "delivery":
                 run.write_rounds()

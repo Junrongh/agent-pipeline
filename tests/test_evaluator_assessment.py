@@ -1,8 +1,11 @@
 """Evidence, impact and difference must survive the judge-to-runner boundary independently."""
 import copy
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from pmg_agent.evaluator import open_judge, open_rubric, review
+from pmg_agent.evaluator import config, open_judge, open_rubric, rejudge, review
+from pmg_agent.rounds import judged
 
 
 def criterion(name, status, severity=None, related=()):
@@ -24,19 +27,87 @@ def feedback(items):
             'improvements': open_rubric.improvements(0, [i['id'] for i in items], items)}
 
 
-def derive(items):
+def derive(items, last_round=False, **options):
     card = {'package': {'reference_card': {'checks': [
         {'check_id': i['id'], 'layer': 'structure'} for i in items]}}}
-    return review.derive({}, feedback(items), card, None, False, 'hash')
+    return review.derive({}, feedback(items), card, None, last_round, 'hash', **options)
 
 
 class Assessments(unittest.TestCase):
-    def test_minor_difference_is_not_promoted_to_major_or_accepted(self):
+    def test_minor_difference_continues_but_delivery_acceptance_is_configurable(self):
         result = derive([criterion('R1', 'difference', 'minor')])
         self.assertEqual(result['observations'][0]['severity'], 'minor')
         self.assertEqual(result['observations'][0]['evidence'], 'sufficient')
         self.assertEqual(result['decision'], 'continue')
+        self.assertEqual(open_rubric.visual_status(result['ranking_row'], accept_minor_max=3), 'passed')
+        self.assertEqual(open_rubric.visual_status(result['ranking_row'], accept_minor_max=0), 'failed')
+
+    def test_rank_prefers_three_minor_to_two_major(self):
+        minor = derive([criterion(f'R{i}', 'difference', 'minor') for i in range(3)])
+        major = derive([criterion(f'R{i}', 'difference', 'major') for i in range(2)])
+        self.assertGreater(open_rubric.round_key(minor['ranking_row']), open_rubric.round_key(major['ranking_row']))
+
+    def test_last_round_minor_threshold(self):
+        for count, threshold, reason in ((3, 3, 'only_minor_differences'), (4, 3, 'round_limit'),
+                                         (1, 0, 'round_limit')):
+            with self.subTest(count=count, threshold=threshold):
+                result = derive([criterion(f'R{i}', 'difference', 'minor') for i in range(count)],
+                                last_round=True, accept_minor_max=threshold)
+                self.assertEqual(result['stop_reason'], reason)
+                self.assertEqual(result['decision'], 'stop')
+                if reason == 'only_minor_differences':
+                    self.assertEqual(result['next'], [])
+
+    def test_severity_transitions_and_legacy_observations(self):
+        previous = derive([criterion('a', 'match'), criterion('b', 'difference', 'minor'),
+                           criterion('c', 'difference', 'major'), criterion('d', 'match')])
+        current = derive([criterion('a', 'difference', 'minor'), criterion('b', 'difference', 'major'),
+                          criterion('c', 'difference', 'minor'), criterion('d', 'uncertain')])
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy):
+                if legacy:
+                    previous.pop('severities')
+                result = review._versus(current['ranking_row'], current['statuses'], current['severities'], previous)
+                self.assertEqual(result['minor_shifts'], ['a'])
+                self.assertEqual(result['regressions'], ['b', 'd'])
+                self.assertEqual(result['improved'], ['c'])
+
+    def test_missing_or_inconsistent_severities_cannot_accept(self):
+        for severity in (None, {}, {'minor': 1}, {'minor': 4}, {'minor': -1}, {'minor': '3'}):
+            row = {'difference': 3, 'uncertain': 0, 'difference_severity': severity}
+            with self.subTest(severity=severity):
+                self.assertEqual(open_rubric.visual_status(row), 'failed')
+        result = derive([criterion('a', 'difference', 'minor'), criterion('b', 'uncertain')], last_round=True)
         self.assertEqual(open_rubric.visual_status(result['ranking_row']), 'failed')
+        self.assertEqual(result['stop_reason'], 'round_limit')
+
+    def test_accept_minor_configuration_validation(self):
+        section = dict(match_mode='texture', max_retries=0, session_timeout_seconds=1,
+                       wait_timeout_seconds=2, card_store=None)
+        self.assertEqual(config._open_rubric(section, 'test').accept_minor_max, 3)
+        self.assertEqual(config._open_rubric({**section, 'accept_minor_max': 0}, 'test').accept_minor_max, 0)
+        for value in (-1, True, 1.5, '3', None):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'accept_minor_max'):
+                config._open_rubric({**section, 'accept_minor_max': value}, 'test')
+
+    def test_independent_delivery_honors_configured_threshold(self):
+        result = derive([criterion('R1', 'difference', 'minor')], last_round=True)
+        entries = [{'round': 0, 'builds': ['001'], 'problems': [], 'review_state': 'ok', 'review': result}]
+        for threshold, expected in ((0, 'failed'), (3, 'passed')):
+            rules = SimpleNamespace(max_rounds=0, evaluator={'accept_minor_max': threshold})
+            with patch.object(judged, 'load_records', return_value=(entries, {})):
+                self.assertEqual(judged.verdict('unused', rules), (expected, 0))
+
+    def test_rejudge_index_preserves_severity_and_saved_acceptance_policy(self):
+        data = feedback([criterion(f'R{i}', 'difference', 'minor') for i in range(3)])
+        data.update(source={'build': '001', 'kind': 'delivered'}, judge_model='test', accept_minor_max=3)
+        row = rejudge.row_from_feedback('case', data)
+        self.assertEqual(rejudge.side([row])['accepted'], 1)
+        major = feedback([criterion(f'R{i}', 'difference', 'major') for i in range(2)])
+        major.update(source=data['source'], judge_model='test', accept_minor_max=3)
+        self.assertGreater(rejudge.rank_key(row), rejudge.rank_key(rejudge.row_from_feedback('case', major)))
+        del data['accept_minor_max']
+        self.assertEqual(rejudge.side([rejudge.row_from_feedback('case', data)])['accepted'], 0)
 
     def test_uncertainty_stops_without_acceptance_or_edit_request(self):
         result = derive([criterion('R1', 'uncertain')])
@@ -74,6 +145,8 @@ class Assessments(unittest.TestCase):
         result = feedback(items)['improvements']
         self.assertEqual(result[0]['criterion_ids'], ['R0', 'R6'])
         self.assertEqual(result[0]['severity'], 'major')
+        self.assertEqual(result[0]['target'], 'Cluster R0, R6 (major): see linked observations')
+        self.assertEqual(result[1]['target'], 'R7 (unknown): see observation')
         self.assertEqual(result[1]['criterion_ids'], ['R7'])
         self.assertEqual(len(result), open_rubric.MAX_IMPROVEMENTS)
         self.assertEqual(len({item['id'] for item in result}), len(result))

@@ -1,0 +1,1 @@
+Continue the existing material task under the established construction and execution rules. Treat this call's exact base script, named images and action inputs as the current state rather than earlier conversation turns.

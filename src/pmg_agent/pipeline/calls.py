@@ -1,5 +1,6 @@
 """Journaled creator turns in one native session, with separate visual review sessions."""
 from datetime import datetime, timezone
+import copy
 import hashlib
 import json
 import os
@@ -28,7 +29,7 @@ REVIEW_FIELDS = ('observations', 'versus_previous', 'decision', 'stop_reason', '
 
 def _json(path, value):
     staging = path.with_suffix(path.suffix + '.tmp')
-    staging.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    staging.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     staging.replace(path)
 
 
@@ -107,28 +108,47 @@ def _schema(action, *, legacy_script=False, workspace=False):
         fields['observations']['items']['properties']['aspect']['enum'].remove('graph')
         source['$defs'].pop('suggestion_ref')
     else:
+        source['$defs'].pop('suggestion_id')
         text = {'type': 'string', 'minLength': 1}
         payload = 'diff' if action in ('repair', 'revise') and not legacy_script else 'script'
         fields = {payload: text, 'summary': text, **{k: source['properties'][k] for k in ('addressed', 'changes')}}
+        if action == 'draft':
+            fields['addressed'] = {**fields['addressed'], 'maxItems': 0}
         if action == 'revise' and payload == 'diff':
             fields['diff'] = {'type': 'string'}
         if workspace:
             del fields[payload]
             if action == 'revise':
                 fields['changes'] = {**fields['changes'], 'minItems': 0}
-    return {'type': 'object', '$defs': source['$defs'], 'properties': fields,
-            'required': list(fields), 'additionalProperties': False}
+    schema = {'type': 'object', '$defs': source['$defs'], 'properties': fields,
+              'required': list(fields), 'additionalProperties': False}
+    if action == 'self-review':
+        # The round-dependent condition cannot apply to this response: round is an input.
+        schema['allOf'] = [source['allOf'][0]]
+    return schema
 
 
 def _prompt_context(context):
     """Remove identical context copies from model input, leaving archived state intact."""
-    result = dict(context)
+    result = copy.deepcopy(context)
     if isinstance(context.get('feedback'), dict):
-        feedback = result['feedback'] = dict(context['feedback'])
+        feedback = result['feedback']
+        metrics = feedback.get('color_metrics')
+        if isinstance(metrics, dict):
+            for key in ('interpretation', 'version', 'reference_sha256', 'render_sha256'):
+                metrics.pop(key, None)
+            if isinstance(metrics.get('texture'), dict):
+                for key in ('interpretation', 'version'):
+                    metrics['texture'].pop(key, None)
         if 'expected' in context and feedback.get('pending') == context['expected']:
             feedback.pop('pending', None)
         if isinstance(feedback.get('review'), dict):
             review = feedback['review'] = dict(feedback['review'])
+            for key in ('source', 'judge_agent', 'judge_model', 'rubric_version',
+                        'library_version', 'protocol_version', 'feedback_sha256', 'severities'):
+                review.pop(key, None)
+            if isinstance(review.get('statuses'), dict):
+                review['statuses'] = {k: v for k, v in review['statuses'].items() if v != 'match'}
             if 'expected' in context and review.get('next') == context['expected']:
                 review.pop('next', None)
     if isinstance(context.get('previous'), dict):
@@ -151,7 +171,7 @@ def _prompt_context(context):
 
 
 def _prompt(action, agent, brief, names, context, base, *, workspace=False, incremental=False,
-            preview_ports=None):
+            preview_ports=None, first_revise=True):
     if incremental and (agent != 'codex' or action not in ('repair', 'revise')):
         raise ValueError('incremental prompts require a resumed Codex repair or revision')
     prompts = []
@@ -160,34 +180,34 @@ def _prompt(action, agent, brief, names, context, base, *, workspace=False, incr
     elif agent != 'codex':
         prompts.append(read_prompt('shared/images-tool.txt'))
     if incremental:
-        prompts.append(read_prompt('creator/continue-session.txt'))
+        prompts.append(read_prompt('creator/common/continue-session.md'))
     elif action != 'self-review':
-        prompts.extend([read_prompt('creator/execution-rules.txt'),
+        prompts.extend([read_prompt('creator/common/execution-rules.md'),
                         (ROOT / 'docs/PYSBS-GUIDE.md').read_text(encoding='utf-8')])
         if agent == 'codex':
-            prompts.append(read_prompt('creator/discover-tools.txt'))
+            prompts.append(read_prompt('creator/tools/discover-tools.md'))
     if not incremental and action in ('draft', 'revise'):
         prompts.append(read_prompt('shared/visual-terminology.md').strip())
-        prompts.append(read_prompt('creator/construction-rules.md').strip())
-    filename = f'{action}-workspace.md' if workspace else f'{action}.md'
-    prompts.append(read_prompt('creator/' + filename).strip())
-    if action in ('revise', 'repair') and not workspace:
-        prompts.append(read_prompt('creator/unified-diff.txt'))
-        if action == 'revise':
-            prompts.append(read_prompt('creator/unchanged-revision.txt'))
+        prompts.append(read_prompt('creator/common/construction-rules.md').strip())
+    action_path = 'review/self-review.md' if action == 'self-review' else f'creator/{action}.md'
+    prompts.append(read_prompt(action_path).strip())
+    if action in ('revise', 'repair'):
+        protocol = 'workspace-edit' if workspace else 'unified-diff'
+        prompts.append(read_prompt(f'creator/protocols/{protocol}.md'))
     prompts.append(render_prompt('shared/output-schema.txt', schema=json.dumps(_schema(action, workspace=workspace), ensure_ascii=False)))
     if not incremental and action != 'self-review':
-        prompts.append(render_prompt('creator/material-input.txt', brief=brief))
-    prompts.extend([render_prompt('creator/action-inputs.txt', context=json.dumps(_prompt_context(context), ensure_ascii=False)),
+        prompts.append(f'Material brief:\n{brief}\n')
+    prompts.extend(['Action inputs:\n' + json.dumps(_prompt_context(context), ensure_ascii=False) + '\n',
                     render_prompt('shared/image-attachments.txt', images=json.dumps(names))])
     if base is not None:
-        prompts.append(render_prompt('creator/base-script.txt', script=base))
+        prompts.append(f'Exact base build.py:\n{base}\n')
     if preview_ports is not None:
-        prompts.append(read_prompt('creator/node-preview.txt')
+        prompts.append(read_prompt('creator/tools/node-preview.md')
                        + json.dumps(preview_ports, separators=(',', ':')))
     if action == 'revise':
         # Refresh the current action's constraints after every large dynamic input.
-        prompts.append(read_prompt('creator/revision-strategy.md').strip())
+        strategy = 'revision-refresh' if incremental and not first_revise else 'revision-strategy'
+        prompts.append(read_prompt(f'creator/common/{strategy}.md').strip())
     return '\n\n'.join(prompts)
 
 
@@ -328,7 +348,7 @@ def _native_result(action, agent, rows, context, metadata, directory, clean):
             patch = result['diff']
             (directory / 'build.diff').write_text(patch, encoding='utf-8', newline='')
             result['diff'] = 'build.diff'
-            base = raw.decode('utf-8-sig').replace('\r\n', '\n')
+            base = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n').replace('\r\n', '\n')
             corrections = []
             result['script'] = apply_script_diff(base, patch, corrections) if patch else base
             if corrections:
@@ -339,7 +359,8 @@ def _native_result(action, agent, rows, context, metadata, directory, clean):
         if 'diff' in result and not patch:
             target.write_bytes(raw)
         else:
-            target.write_text(result['script'], encoding='utf-8')
+            target.write_text(result['script'].replace('\r\n', '\n').replace('\r', '\n'),
+                              encoding='utf-8', newline='\n')
         result['script'] = 'build.py'
     return result
 
@@ -458,7 +479,7 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
         base = None
         if base_script is not None:
             raw = Path(base_script).read_bytes()
-            base = raw.decode('utf-8-sig')
+            base = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
             metadata['attachments'].append({'role': 'base_script', 'name': 'base.py', 'sha256': hashlib.sha256(raw).hexdigest()})
             (call_dir / 'base.py').write_bytes(raw)
             if workspace:
@@ -469,6 +490,7 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
         experiment = config.get('_creator_experiment')
         continuous = experiment == 'continuous' and agent == 'codex' and action != 'self-review'
         incremental = False
+        first_revise = True
         if continuous:
             # Include failed draft responses: retries belong to the same conversation too.
             prior = [json.loads(p.read_text(encoding='utf-8'))
@@ -479,6 +501,9 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
                 raise ValueError('continuous creator archive contains multiple session IDs')
             if sessions:
                 config = {**config, '_resume_creator': sessions.pop()}
+                first_revise = not any(
+                    p.get('action') == 'revise' and p.get('status') == 'ok'
+                    and p.get('session_id') == config['_resume_creator'] for p in prior)
                 metadata['creator_session'] = config['_resume_creator']
                 # Old archives lack this marker: send one complete setup before using deltas.
                 incremental = action in ('repair', 'revise') and any(
@@ -497,8 +522,8 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
                                         'package_sha256': hashlib.sha256(package.read_bytes()).hexdigest(),
                                         'output_ids': list(available_ports)}
         prompt = _prompt(action, agent, brief, names, context, base, workspace=workspace,
-                         incremental=incremental, preview_ports=available_ports)
-        (call_dir / 'prompt.txt').write_text(clean(prompt), encoding='utf-8')
+                         incremental=incremental, preview_ports=available_ports, first_revise=first_revise)
+        (call_dir / 'prompt.txt').write_text(clean(prompt), encoding='utf-8', newline='\n')
         _json(call_dir / 'call.json', metadata)
         with events_path.open('w', encoding='utf-8') as out, stderr_path.open('w', encoding='utf-8') as err:
             metadata['exit_code'] = launch_session(agent, config, prompt, images, work_dir, timeout, out, err,

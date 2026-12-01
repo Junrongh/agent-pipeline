@@ -1,1 +1,1 @@
-Follow the Visual revision strategy below. Return changes to the supplied base script as a unified diff, with the requested JSON work record.
+Follow the established visual revision strategy and the instructions below. Modify the supplied base script; module replacement and restructuring are allowed. An intentional unchanged revision is valid.

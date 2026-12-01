@@ -64,7 +64,7 @@ def main(argv=None):
     parser.add_argument('agents', metavar='AGENT', nargs='+', choices=AGENTS)
     parser.add_argument('--reference-dir', type=Path, default=Path('data/textures'))
     parser.add_argument('--stems', help='comma-separated reference stems in the required order')
-    parser.add_argument('--prompt-file', type=Path, default=Path('prompts/creator/material-brief.md'))
+    parser.add_argument('--prompt-file', type=Path, default=Path('prompts/tasks/material-brief.md'))
     parser.add_argument('--output-version')
     parser.add_argument('--config', type=Path)
     parser.add_argument('--evaluator', type=int, choices=(0, 1), default=0)

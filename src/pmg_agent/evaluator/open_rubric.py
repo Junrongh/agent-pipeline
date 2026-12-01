@@ -8,6 +8,7 @@ own bookkeeping, never a score. The prompts and the rubric live in prompts/visua
 from collections import Counter
 import hashlib
 import json
+from pathlib import Path
 import re
 
 from ..paths import ROOT
@@ -24,6 +25,7 @@ LAYERS = {'S': 'structure', 'C': 'color', 'T': 'detail'}
 LAYER_NAMES = ('structure', 'color', 'detail')
 MATCH_MODES = ('texture', 'layout')
 MAX_IMPROVEMENTS = 5
+DEFAULT_ACCEPT_MINOR_MAX = 3
 DECISIONS = ('no_difference_observed', 'differences_observed', 'needs_evidence')
 
 
@@ -76,32 +78,44 @@ def fill(text, values):
     return text
 
 
-def image_access(agent, images):
+def image_access(agent, images, *, access_mode='files'):
     """How the judge gets its images; `images` is [(role, absolute path)] in the order to be opened.
 
-    Codex receives them as attachments. Claude and Gemini open exactly the listed files with their file-reading
-    tool; this text is authoritative over the common text's ban on other file access."""
+    Codex receives attachments. Other backends use exact file paths in files mode or
+    pmg read_image with basenames in mcp mode, overriding the common text's file-access restriction."""
     if agent == 'codex':
         order = '; '.join(f'image {index}: {role}' for index, (role, _) in enumerate(images, 1))
         return render_prompt('shared/images-attached.txt', order=order)
-    listing = '；'.join(f'{role}：`{path}`' for role, path in images)
+    if access_mode == 'mcp':
+        listing = '; '.join(f'{role}: `{Path(path).name}`' for role, path in images)
+        return render_prompt('shared/judge-image-tool.txt', listing=listing)
+    if access_mode != 'files':
+        raise ValueError(f'unsupported image access_mode: {access_mode}')
+    listing = '; '.join(f'{role}: `{path}`' for role, path in images)
     return render_prompt('shared/images-files.txt', listing=listing)
 
 
 def _stage_template(name):
-    # Keep the frozen inputs and attachment paths after the rubric and JSON contract.
-    paragraphs = read_prompt(name).strip().split('\n\n')
-    inputs = [p for p in paragraphs if '{{package}}' in p or '{{image_access}}' in p]
-    return '\n\n'.join([p for p in paragraphs if p not in inputs] + inputs)
+    return read_prompt(name)
 
 
 def template_sha256(name):
-    """Hash of a stage's template with the common text and the rubric: a changed prompt is a different template."""
-    return sha256(_stage_template(name) + read_prompt('common.md') + read_prompt('rubric.md')
+    """Hash the stage's actual static inputs, including shared terminology."""
+    extra = read_prompt('rubric.md') if name == 'reference-card.md' else ''
+    return sha256(_stage_template(name) + read_prompt('common.md') + extra
                   + read_shared_prompt('shared/visual-terminology.md'))
 
 
-def prompt(phase, agent, images, match_mode, package=None):
+def judge_package(package):
+    """Evaluation-only view; leave the frozen package and its digest unchanged."""
+    card = package.get('reference_card') or {}
+    return {
+        **{key: package[key] for key in ('observation_scope', 'assumptions', 'evidence_limitations') if key in package},
+        'reference_card': {key: card[key] for key in ('summaries', 'objects', 'checks') if key in card},
+    }
+
+
+def prompt(phase, agent, images, match_mode, package=None, *, image_access_mode='files'):
     """The full prompt of stage 'card' (reference image only) or 'evaluate' (reference, render and the frozen package)."""
     check_match_mode(match_mode)
     if phase not in ('card', 'evaluate'):
@@ -111,7 +125,7 @@ def prompt(phase, agent, images, match_mode, package=None):
         'terminology': read_shared_prompt('shared/visual-terminology.md'),
         'protocol': PROTOCOL if phase == 'card' else EVALUATION_PROTOCOL,
         'rubric_version': RUBRIC_VERSION,
-        'match_mode': match_mode, 'image_access': image_access(agent, images),
+        'match_mode': match_mode, 'image_access': image_access(agent, images, access_mode=image_access_mode),
         'rubric': read_prompt('rubric.md') if phase == 'card' else '',
         'package': json.dumps(package, ensure_ascii=False, indent=2)})
 
@@ -285,11 +299,36 @@ def assessment(item):
             'severity_reason': item.get('severity_reason')}
 
 
-def visual_status(row):
-    """Delivery status, also guarding historical decisions that accepted uncertain checks."""
-    if row['difference']:
-        return 'failed'
-    return 'not_checked' if row['uncertain'] else 'passed'
+def severity_counts(row):
+    """Count difference severities; missing or inconsistent historical data remains unknown."""
+    difference = row.get('difference', 0)
+    severity = row.get('difference_severity')
+    if isinstance(severity, dict):
+        values = {key: severity.get(key, 0) for key in ('major', 'minor', 'unknown')}
+        if all(type(value) is int and value >= 0 for value in values.values()):
+            total = sum(values.values())
+            if total <= difference:
+                values['unknown'] += difference - total
+                return values
+    return {'major': 0, 'minor': 0, 'unknown': difference}
+
+
+def accepts_minor_only(row, accept_minor_max=DEFAULT_ACCEPT_MINOR_MAX):
+    """Accept bounded minor-only differences, never unresolved evidence or unknown impact."""
+    if row.get('uncertain') or accept_minor_max <= 0:
+        return False
+    severity = severity_counts(row)
+    return (severity['major'] == 0 and severity['unknown'] == 0
+            and 0 < severity['minor'] <= accept_minor_max)
+
+
+def visual_status(row, accept_minor_max=DEFAULT_ACCEPT_MINOR_MAX):
+    """Delivery status with bounded minor-only acceptance and conservative legacy handling."""
+    if row['uncertain']:
+        return 'failed' if row['difference'] else 'not_checked'
+    if not row['difference']:
+        return 'passed'
+    return 'passed' if accepts_minor_only(row, accept_minor_max) else 'failed'
 
 
 def ranking_row(feedback):
@@ -301,12 +340,14 @@ def ranking_row(feedback):
 
 
 def round_key(row):
-    """Prefer more confirmed matches on the same card, then fewer confirmed differences."""
-    return (-(row['difference'] + row['uncertain']), -row['difference'])
+    """Prefer removing major/unknown differences, then uncertain and minor differences."""
+    severity = severity_counts(row)
+    return (-(severity['major'] + severity['unknown']), -severity['major'],
+            -(row['uncertain'] + severity['minor']), -row['uncertain'])
 
 
 def best_round(rows):
-    """Select by coverage of confirmed matches, breaking exact ties with the later round."""
+    """Select by severity-aware rank, breaking exact ties with the later round."""
     best = max(rows, key=lambda row: (*round_key(row), row['round']))
     return {'round': best['round'], 'build': best['build'], 'decision': best['decision']}
 
@@ -337,9 +378,10 @@ def improvements(number, order, criteria):
         groups.setdefault(find(name), []).append(name)
     result = []
     for members in groups.values():
-        suggestions = list(dict.fromkeys(differences[name]['suggestion'].strip() for name in members))
         severity = min((assessment(differences[name])['severity'] for name in members),
                        key=lambda value: {'major': 0, 'unknown': 1, 'minor': 2}[value])
-        result.append({'criterion_ids': members, 'target': ' '.join(suggestions), 'severity': severity})
+        target = (f'{members[0]} ({severity}): see observation' if len(members) == 1 else
+                  f'Cluster {", ".join(members)} ({severity}): see linked observations')
+        result.append({'criterion_ids': members, 'target': target, 'severity': severity})
     result.sort(key=lambda item: {'major': 0, 'unknown': 1, 'minor': 2}[item['severity']])
     return [{'id': f'r{number}-e{index}', **item} for index, item in enumerate(result[:MAX_IMPROVEMENTS], 1)]
