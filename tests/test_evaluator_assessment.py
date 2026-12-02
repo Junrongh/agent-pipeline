@@ -83,18 +83,18 @@ class Assessments(unittest.TestCase):
         self.assertEqual(result['improved'], ['a', 'b'])
         self.assertEqual(result['regressions'], ['c', 'd'])
 
-    def test_transitive_upstream_major_defers_dependent_suggestions(self):
-        items = [criterion('detail', 'difference', 'major'), criterion('middle', 'match'),
-                 criterion('shape', 'difference', 'major')]
-        checks = [{'check_id': 'detail', 'depends_on': ['middle']},
-                  {'check_id': 'middle', 'depends_on': ['shape']}, {'check_id': 'shape', 'depends_on': []}]
-        result = open_rubric.improvements(0, ['detail', 'middle', 'shape'], items, checks)
-        self.assertEqual(result[0]['criterion_ids'], ['shape'])
-        self.assertEqual(result[1]['upstream_major'], ['shape'])
-        self.assertIn('upstream major active', result[1]['target'])
-        items[2] = criterion('shape', 'match')
-        result = open_rubric.improvements(1, ['detail', 'middle', 'shape'], items, checks)
-        self.assertNotIn('upstream_major', result[0])
+    def test_observable_differences_do_not_require_upstream_perfection(self):
+        for layer in ('structure', 'color', 'detail'):
+            items = [criterion('color', 'difference', 'major'), criterion('middle', 'match'),
+                     criterion('host', 'difference', 'major')]
+            checks = [{'check_id': 'color', 'layer': 'color', 'depends_on': ['middle']},
+                      {'check_id': 'middle', 'depends_on': ['host']},
+                      {'check_id': 'host', 'layer': layer, 'depends_on': []}]
+            result = open_rubric.improvements(0, ['color', 'middle', 'host'], items, checks)
+            self.assertEqual([r['criterion_ids'] for r in result], [['color'], ['host']])
+            for item in result:
+                self.assertNotIn('upstream_major', item)
+                self.assertNotIn('repair upstream structure', item['target'])
 
     def test_rank_prefers_three_minor_to_two_major(self):
         minor = derive([criterion(f'R{i}', 'difference', 'minor') for i in range(3)])

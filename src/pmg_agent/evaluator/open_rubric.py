@@ -495,19 +495,6 @@ def improvements(number, order, criteria, reference_checks=()):
     groups = {}
     for name in ids:
         groups.setdefault(find(name), []).append(name)
-    dependencies = {check['check_id']: check.get('depends_on', []) for check in reference_checks}
-    major = {name for name, item in differences.items() if assessment(item)['severity'] == 'major'}
-
-    def upstream(name):
-        visited, pending = {name}, list(dependencies.get(name, []))
-        while pending:
-            parent_id = pending.pop()
-            if parent_id in visited:
-                continue
-            visited.add(parent_id)
-            pending.extend(dependencies.get(parent_id, []))
-        return (visited - {name}) & major
-
     result = []
     for members in groups.values():
         actionable = [name for name in members if not repair_roots.get(name)]
@@ -515,7 +502,6 @@ def improvements(number, order, criteria, reference_checks=()):
                        key=lambda value: {'major': 0, 'unknown': 1, 'minor': 2}[value])
         target = (f'{members[0]} ({severity}): see observation' if len(members) == 1 else
                   f'Cluster {", ".join(members)} ({severity}): see linked observations')
-        blockers = sorted(set().union(*(upstream(name) for name in actionable)), key=lambda name: rank.get(name, len(rank)))
         folded = sum(bool(repair_roots.get(name)) for name in members)
         if folded:
             target += f' [unblocks {folded} blocked check(s)]'
@@ -526,12 +512,10 @@ def improvements(number, order, criteria, reference_checks=()):
         if any(differences[name].get('uncertain_cause') == 'dependency_blocked'
                and not repair_roots.get(name) for name in members):
             target += ' [dependency blocked: restore the missing host/pattern, then re-evaluate; no additional image evidence requested]'
-        if blockers:
-            target += f' [upstream major active: {", ".join(blockers)}; repair upstream structure first, then re-evaluate dependent scale/detail advice]'
-        result.append({'criterion_ids': members, 'target': target, 'severity': severity,
-                       **({'upstream_major': blockers} if blockers else {})})
-    result.sort(key=lambda item: (bool(set(item.get('upstream_major', [])) - set(item['criterion_ids'])),
-                                 {'major': 0, 'unknown': 1, 'minor': 2}[item['severity']]))
+        result.append({'criterion_ids': members, 'target': target, 'severity': severity})
+    # depends_on describes observability, not an optimization ordering. Only
+    # explicitly dependency-blocked checks above request prerequisite repair.
+    result.sort(key=lambda item: {'major': 0, 'unknown': 1, 'minor': 2}[item['severity']])
     return [{'id': f'r{number}-e{index}', **item} for index, item in enumerate(result[:MAX_IMPROVEMENTS], 1)]
 
 

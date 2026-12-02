@@ -203,3 +203,11 @@ texture 模式允许有记录的整体平移或相位变化，但不放宽重复
 冻结卡片修订支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
 
 Creator 首次 revise 使用 `revision-strategy.md`；确认同一 continuous 会话已成功执行 revise 后，后续增量调用使用 `revision-refresh.md`。允许在已有 summary/changes 字段记录 exact-script 的 trial observation，后续未渲染编辑仍为预期效果。trial 是按需上限，不要求用满；正式验收仍由 pipeline 完成。节点拓扑通过只读 `list_preview_nodes()` 按需返回，`preview_node(output_id)` 仅渲染基础图；`trial_render()` 渲染当前编辑图并返回 color_metrics，正的颜色误差 delta 表示退化，纹理 ratio 接近 1 不证明几何匹配。
+
+### Periodic phase and colour-role calibration
+
+For clearly periodic references, texture mode now preserves global phase as well as repeat density, proportions and orientation. A shared wrap-around translation may align the crop without requiring random details or individual element identities to correspond. Ambiguous phase must be reported rather than inferred. Creator draft, full/incremental revision, self-review and independent evaluation share this contract.
+
+Once hosts are observable, major palette, colour coverage and inter-object lightness differences should be addressed before optional weathering. Construction separates base colour families and coverage from within-element modulation and overlays when the reference supports those separate roles. Final composited colour relationships must be checked alongside global colour metrics.
+
+`depends_on` remains an observability relation. The feedback adapter folds explicitly dependency-blocked checks into evidenced repair roots, but does not postpone observable differences until all ancestor properties match. It no longer labels an arbitrary major colour/detail ancestor as upstream structure. Related-check grouping remains available for supported shared causes; merely sharing a host is insufficient.
