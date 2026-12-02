@@ -130,7 +130,7 @@ def run_codex(config, prompt, images, sandbox, approval_policy,
     for image_path in image_paths:
         command += ['--image', image_path]
     if prompt is not None:
-        command += ['-']
+        command += ['--', '-']
     return run_process(command, input=prompt, cwd=case_directory if case_directory is not None else workspace, env=environment,
                        timeout=config['timeout_seconds'] if prompt is not None else None,
                        stdout=stdout, stderr=stderr, extra_time=extra_time)
