@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, ValidationError
+import yaml
 
 from .. import color_metrics
 from ..agents.cli import cli_version, load_config
@@ -32,21 +33,54 @@ from .stages import build_candidate, evaluate_build, prepare_card, publish_deliv
 from .state import case_lock, now, read, write
 
 
-def _fingerprint(args, reference, brief, config, model, version):
-    assets = [ROOT / args.config, ROOT / "config/evaluator.yaml", ROOT / "config/designer.yaml",
+_VISUAL_PROMPTS = 'prompts/visual-evaluator/'
+_CARD_TEMPLATES = {
+    'dynamic': ('common.md', 'rubric.md', 'evaluate-dynamic.md'),
+    'frozen': ('common.md', 'rubric.md', 'reference-card.md', 'evaluate-candidate.md'),
+}
+_EVALUATOR_YAML = 'config/evaluator.yaml'
+
+
+def _fingerprint(args, reference, brief, config, model, version, *, card_selection):
+    families = ('creator', 'shared') if args.evaluator else ('creator', 'shared', 'review')
+    assets = [ROOT / args.config, ROOT / _EVALUATOR_YAML, ROOT / "config/designer.yaml",
               ROOT / "docs/PYSBS-GUIDE.md",
-              *sorted(p for name in ("creator", "shared", "visual-evaluator" if args.evaluator else "review")
+              *sorted(p for name in families
                       for p in (ROOT / "prompts" / name).rglob("*") if p.is_file() and p.name != "README.md")]
+    if card_selection is not None:
+        assets.extend(ROOT / _VISUAL_PROMPTS / name for name in _CARD_TEMPLATES[card_selection])
     assets.extend(p for p in {ROOT / "config/local.yaml", (ROOT / args.config).parent / "local.yaml"} if p.is_file())
+    hashes = {p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else p.name: digest(p) for p in assets}
+    if args.evaluator:
+        # The resolved mode is fingerprinted separately from the config default.
+        settings = yaml.safe_load((ROOT / _EVALUATOR_YAML).read_bytes())
+        if settings.get('open_rubric') is not None:
+            settings['open_rubric'].pop('card_selection', None)
+        hashes[_EVALUATOR_YAML] = open_rubric.sha256(open_rubric.canonical(settings))
     return {"agent": args.agent, "attempt": args.attempt, "model": model, "version": version,
             "provider": config[AGENT_SECTIONS[args.agent]]["provider"], "judged": bool(args.evaluator),
+            "card_selection": card_selection,
             "input": {"path": reference.relative_to(ROOT).as_posix(), "sha256": digest(reference)},
             "brief": brief, "max_rounds": args.max_rounds if args.max_rounds is not None else records.DEFAULT_MAX_ROUNDS,
             "max_calls": args.max_calls, "max_repairs": args.max_repairs, "call_retries": args.call_retries,
             "max_trial_renders": (3 if getattr(args, 'max_trial_renders', None) is None
                                   else args.max_trial_renders),
             "timeout_seconds": args.timeout_seconds, "creator_experiment": config.get("_creator_experiment"),
-            "assets": {p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else p.name: digest(p) for p in assets}}
+            "assets": hashes}
+
+
+def _resume_assets(saved, current, card_selection):
+    # Older snapshots recorded every visual template, including the other mode's prompts.
+    active = {_VISUAL_PROMPTS + name for name in _CARD_TEMPLATES.get(card_selection, ())}
+    assets = {name: value for name, value in saved.items()
+              if not name.startswith(_VISUAL_PROMPTS) or name in active}
+    if assets.get(_EVALUATOR_YAML) != current[_EVALUATOR_YAML]:
+        source = (ROOT / _EVALUATOR_YAML).read_bytes()
+        # Before card selection was configurable, snapshots hashed the YAML file verbatim.
+        without_selector = re.sub(rb'(?m)^  card_selection:[^\r\n]*(?:\r?\n|$)', b'', source)
+        if assets.get(_EVALUATOR_YAML) in {open_rubric.sha256(source), open_rubric.sha256(without_selector)}:
+            assets[_EVALUATOR_YAML] = current[_EVALUATOR_YAML]
+    return assets
 
 
 def _provenance(agent, config):
@@ -305,7 +339,9 @@ class Attempt:
                 raise ValueError(", ".join(problems))
             previous = next((r["review"] for r in reversed(rounds) if r["review"]["status"] == "ok"), None)
             review = evaluate_build(self.directory, build, number, self.reference, snap["agent"], snap["model"],
-                                    self.settings, self.session, self.card_future.result(), previous, snap["max_rounds"],
+                                    self.settings, self.session,
+                                    None if snap.get("card_selection") == "dynamic" else self.card_future.result(),
+                                    previous, snap["max_rounds"],
                                     root=ROOT, config=self.config)
             if review["status"] == "ok":
                 expected, source = review["next"], build
@@ -358,6 +394,12 @@ class Attempt:
         fallback = "fallback" in self.s
         if self.snap["judged"]:
             valid = [r for r in rows if r["review"]["status"] == "ok"]
+            if self.snap.get("card_selection") == "dynamic":
+                # Different local check sets cannot be ranked by raw defect counts.
+                ranked = list(reversed(valid))
+                if fallback:
+                    ranked.extend(r for r in reversed(rows) if r["review"]["status"] != "ok")
+                return ranked if fallback else ranked[:1]
             ranked = sorted(valid, key=lambda r: (*open_rubric.round_key(r["review"]["ranking_row"]), r["round"]),
                             reverse=True)
             if fallback:
@@ -415,16 +457,27 @@ class Attempt:
         manifest.update(status="completed" if visual == "passed" else "failed", final_round=rows[-1]["round"],
                         delivered_round=chosen["round"], delivered_build=build)
         if self.snap["judged"]:
-            card = self.card_future.result()
-            manifest["run"]["evaluator"].update(rubric_sha256=card["frozen_sha256"], judge_model=self.snap["model"],
-                                                accept_minor_max=self.settings.accept_minor_max,
-                                                card=(self.directory / "card.json").relative_to(ROOT).as_posix())
+            dynamic = self.snap.get("card_selection") == "dynamic"
+            card_path = (self.directory / "builds" / build / "evaluation" / "card.json"
+                         if dynamic else self.directory / "card.json")
+            evaluator = manifest["run"]["evaluator"]
+            evaluator.update(judge_model=self.snap["model"], accept_minor_max=self.settings.accept_minor_max,
+                             card_selection="dynamic" if dynamic else "frozen",
+                             delivery_selection="latest_valid" if dynamic else "fixed_card_rank")
+            # A technical fallback can deliver an unreviewed build; never invent its selection evidence.
+            if not dynamic or chosen["review"]["status"] == "ok":
+                card = read(card_path) if dynamic else self.card_future.result()
+                evaluator.update(rubric_sha256=card["frozen_sha256"],
+                                 card=card_path.relative_to(ROOT).as_posix())
         diagnostics = delivery_diagnostics(self.case, manifest)
         if diagnostics["errors"]:
             raise ValueError("; ".join(diagnostics["errors"]))
 
 
 def run_pipeline(args):
+    explicit_card_selection = getattr(args, 'card_selection', None)
+    if explicit_card_selection is not None and not args.evaluator:
+        raise ValueError('--card-selection requires --evaluator 1')
     reference, brief = read_input(args.reference, args.prompt, args.prompt_file, root=ROOT)
     config = load_config(ROOT / args.config)
     experiment = getattr(args, 'creator_experiment', None)
@@ -443,26 +496,46 @@ def run_pipeline(args):
     reject_links(case)
     if args.evaluator and args.agent not in JUDGE_AGENTS:
         raise ValueError(f"{args.agent} does not support visual judge sessions")
-    inputs = _fingerprint(args, reference, brief, config, model, version)
     disable_preview = getattr(args, 'no_node_preview', False)
     if disable_preview and experiment == 'node-preview':
         raise ValueError('--no-node-preview conflicts with --creator-experiment node-preview')
-    inputs['node_preview'] = args.agent == 'codex' and not disable_preview
     initial = {"phase": "creator", "action": "draft", "rounds": [], "build": "000", "call_count": 0,
                "pending": None, "repairs": 0, "creator_seconds": 0, "expected": [], "started_at": now()}
     if args.preview_prompt:
-        print(preview_draft(args.agent, brief, reference, _context(initial, inputs)))
+        maximum = args.max_rounds if args.max_rounds is not None else records.DEFAULT_MAX_ROUNDS
+        preview = {'input': {'path': reference}, 'max_rounds': maximum}
+        print(preview_draft(args.agent, brief, reference, _context(initial, preview)))
         return 0
     attempt = case / "evidence" / f"attempt-{args.attempt}"
     with case_lock(case):
         prior = read(case / "manifest.json") if (case / "manifest.json").exists() else None
-        if prior and prior["input"] != inputs["input"]:
-            raise ValueError("case already belongs to a different reference")
         latest = max((int(d.name[8:]) for d in (case / "evidence").glob("attempt-*") if d.name[8:].isdigit()), default=0)
+        card_selection = None
+        settings = None
         if args.resume:
             if latest != args.attempt or not (attempt / "state.json").is_file():
                 raise ValueError("--resume requires the latest existing attempt")
             snapshot = read(attempt / "config.snapshot.json")
+            saved_selection = snapshot.get('card_selection')
+            if snapshot['judged']:
+                if saved_selection is None:
+                    saved_selection = 'frozen'
+                elif saved_selection not in evaluator_config.CARD_SELECTIONS:
+                    raise ValueError(f'invalid saved --card-selection mode {saved_selection!r}')
+            if explicit_card_selection is not None and explicit_card_selection != saved_selection:
+                raise ValueError(f'--card-selection {explicit_card_selection} conflicts with saved mode {saved_selection!r}')
+            snapshot['card_selection'] = saved_selection
+            if args.evaluator:
+                card_selection = saved_selection
+        elif args.evaluator:
+            settings = evaluator_config.load().open_rubric
+            card_selection = explicit_card_selection or settings.card_selection
+        inputs = _fingerprint(args, reference, brief, config, model, version, card_selection=card_selection)
+        inputs['node_preview'] = args.agent == 'codex' and not disable_preview
+        if prior and prior["input"] != inputs["input"]:
+            raise ValueError("case already belongs to a different reference")
+        if args.resume:
+            snapshot['assets'] = _resume_assets(snapshot['assets'], inputs['assets'], card_selection)
             if getattr(args, 'max_trial_renders', None) is None:
                 inputs['max_trial_renders'] = snapshot.get('max_trial_renders', 0)
             snapshot = {**snapshot, 'max_trial_renders': snapshot.get('max_trial_renders', 0)}
@@ -502,15 +575,16 @@ def run_pipeline(args):
         run = None
         pool = None
         try:
-            settings = evaluator_config.load().open_rubric
+            if settings is None:
+                settings = evaluator_config.load().open_rubric
             toolchain = load_toolchain()
             if importlib.util.find_spec("pysbs") is None:
                 raise ValueError("PySBS missing in the active Python interpreter")
             run = Attempt(case, attempt, state, snapshot, config, frozen, toolchain, settings)
-            if snapshot["judged"]:
+            if snapshot["card_selection"] == "frozen":
                 pool = ThreadPoolExecutor(max_workers=1)
             try:
-                if snapshot["judged"]:
+                if pool is not None:
                     run.card_future = pool.submit(prepare_card, attempt, frozen, args.agent, model, settings, run.session,
                                                   root=ROOT, stem=case.name, config=config)
                 while state["phase"] != "delivery":

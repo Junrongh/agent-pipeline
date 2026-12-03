@@ -12,17 +12,17 @@
 | `tasks/` | 可通过 --prompt-file 选用的材质 brief | CLI / 批处理入口 |
 | `review/` | 独立 self-review 协议 | `pipeline/calls.py` |
 | `shared/` | 图片访问方式、图片清单和 JSON 输出协议 | `pipeline/calls.py`、`evaluator/open_rubric.py`、`pipeline/stage_sessions.py` |
-| `visual-evaluator/` | 主 pipeline 的 Frozen reference card 和视觉评估 | `evaluator/cards.py`、`evaluator/open_judge.py` |
-| `category-evaluator/` | 独立分类、目标提取、按类别评分入口 | `evaluator/prepare.py`，不是主 pipeline 的 Frozen evaluator |
+| `visual-evaluator/` | 主 pipeline 逐轮动态选卡与视觉评估；另保留历史冻结入口 | `evaluator/cards.py`、`evaluator/open_judge.py` |
+| `category-evaluator/` | 独立分类、目标提取、按类别评分入口 | `evaluator/prepare.py`，不是主 pipeline 的 Dynamic evaluator |
 | `graph-evaluator/` | 独立静态 SBS 图评审的 system 和 rubric | `sbs/static_evaluator.py`，不是主 pipeline 的视觉评估 |
 | `diagnostics/` | CLI 连通性检查 | `agents/smoke.py` |
 
 ## Pipeline 如何运作
 
 1. Python 读取参考图、brief、模型和预算配置，建立 attempt 及调用记录。
-2. Creator 接收 `draft` 请求，提交 `build.py` 和工作记录。judged 模式同时准备 reference card；有效的缓存卡片可以直接复用，无需再次调用模型。
+2. Creator 接收 `draft` 请求，提交 `build.py` 和工作记录。judged 模式此时不调用 evaluator，也不准备 reference card。
 3. Python 执行脚本，检查 SBS 结构和参数，编译、渲染。任何技术步骤失败，进入 `repair`，传入准确的失败脚本和诊断，再次构建。
-4. 构建成功后进入 review。`--evaluator 0` 使用独立 self-review；`--evaluator 1` 使用 Frozen visual evaluator。review 产生观察、停止判断和下一轮建议，Python 另外计算颜色指标。
+4. 构建成功后进入 review。`--evaluator 0` 使用独立 self-review，`--evaluator 1` 使用 open-rubric visual evaluator。review 产生观察、停止判断和下一轮建议，Python 另外计算颜色指标。
 5. 需要继续时进入 `revise`，以当前构建、渲染图、待处理建议及颜色指标为输入，然后回到构建步骤。技术修复和视觉修改是不同动作。
 6. 停止或达到轮次上限后，Python 选择交付构建并执行交付验证。技术修复预算耗尽时，如果已有成功评审的候选，会走已有候选的回退交付逻辑。没有可用候选则失败。交付选择和验证没有额外模型 prompt。
 
@@ -97,32 +97,32 @@ Draft 只接收初始构建需要的规则。Revise 的策略全文或简短提�
 
 模型输入中的 expected 是建议处置清单。如果 feedback.pending 或 feedback.review.next 与其完全相同，组装时删去这些重复副本；内容不同则保留。完整归档和 Python 校验仍使用原始上下文，观察证据、颜色测量数值、来源 build 和前后修改记录保留；模型输入会另外移除审计字段和重复解释，详见下文模型输入视图。
 
-每轮准确的 base script 和适用的节点预览信息仍完整提供，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
+每轮仍提供准确的 base script；节点拓扑改由 `list_preview_nodes()` 按需查询，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
 
-## Frozen visual evaluator 的组合
+## Visual evaluator 的选卡模式
 
-`--evaluator 1` 走 `visual-evaluator/`，不读取 `category-evaluator/`。
+单任务 `run` 和 `scripts/pipeline_batch.py` 在 `--evaluator 1` 下均支持 `--card-selection {dynamic,frozen}`。省略时使用 `config/evaluator.yaml` 的 `open_rubric.card_selection`，默认 `dynamic`。单任务 `--resume` 继承已保存的模式。
 
-| 阶段 | 模板组合 | 动态内容 |
-| --- | --- | --- |
-| 创建 reference card | `reference-card.md` 中填入 `common.md`、`rubric.md` 和图片访问说明 | protocol、rubric version、match mode、reference 图片 |
-| 评价候选图 | `evaluate-candidate.md` 中填入 `common.md` 和图片访问说明（不注入 rubric） | protocol、rubric version、match mode、冻结 package、reference 与 candidate 图片 |
+动态模式在每轮正式渲染完成后，用独立会话输入 reference 和当前 render。
+`evaluate-dynamic.md` 组合 `common.md`、通用 `rubric.md` 和图片访问说明；一次回答输出本轮 `reference_card`（对象、检查、九组选择理由）及每项评价。每轮重新选择，reference 要求不可为迁就 render 而放宽，三层均需覆盖。
 
-Codex 使用 `shared/images-attached.txt`，直接查看附件。其他评估后端在主 pipeline 中由 `RecordedSession.image_access_mode=mcp` 选择 `shared/judge-image-tool.txt`，通过 `pmg read_image` 读取指定 basename；独立文件模式选择 `shared/images-files.txt`。图片访问段在 prompt 组装时选定，不在会话层重复追加。
+每轮 `builds/<build>/evaluation/card.json` 保存选择及两张图片的哈希，`judge/result.json` 保存完整回答。draft 无 reference-only 调用，不读取共享卡片缓存。校验、重试及原子归档保留。
 
-冻结 package 和图片访问段的顺序直接由模板决定，`open_rubric.py` 填充占位符，不做运行期重排。reference card 与候选评估分别使用新的独立会话。评估结果的验证、review 转换、继续/停止和交付排序由 Python 处理。
+动态模式的 check_id 仅在本轮有效，`versus_previous` 为 null，交付最新有效评审轮。
+
+冻结模式与 draft 并行通过 `reference-card.md` 准备参考卡，存入 attempt 的 `card.json`。每轮通过 `evaluate-candidate.md` 使用相同检查，按检查 ID 生成 `versus_previous`，并按 `fixed_card_rank` 选择交付轮。两个模式的指纹均覆盖 `common.md`、`rubric.md` 和各自使用的模板。
 
 ## Evaluator 到 Revise 的交接约定
 
 这里的 basecolor 是 2D 外观匹配的输出通道名，目标是参考图中的可见结构、颜色和明暗变化，不是从照片反演去光照的固有反射率。颜色分布和高通对比度指标用于诊断外观差异，不证明材质的物理属性；它们也不是逐像素对齐误差。若要改做固有色恢复，需要另行统一输入、参考目标和评估方式。
 
-Frozen evaluator 独立检查当前候选，保留完整发现。Python 的 `open_rubric.improvements()` 将通过 `related_check_ids` 关联的差异合并，按 major、unknown、minor 排序，同级保持卡片顺序，最多形成 5 条建议。`uncertain` 单独作为证据请求，不转成修改任务。Creator 对每条 expected 建议记录一次处置，选择一个主要问题做一致的修改，关联建议可以共同处理；独立且暂缓的建议使用 `skipped` 并说明原因。schema 中不存在 `deferred`。尚未解决的问题在后续评估中再次出现，不代表必须在同一轮全部修改。
+Dynamic evaluator 独立检查当前候选，保留完整发现。Python 的 `open_rubric.improvements()` 将通过 `related_check_ids` 关联的差异合并，按 major、unknown、minor 排序，同级保持卡片顺序，最多形成 5 条建议。`uncertain` 单独作为证据请求，不转成修改任务。Creator 对每条 expected 建议记录一次处置，选择一个主要问题做一致的修改，关联建议可以共同处理；独立且暂缓的建议使用 `skipped` 并说明原因。schema 中不存在 `deferred`。尚未解决的问题在后续评估中再次出现，不代表必须在同一轮全部修改。
 
 从第二次视觉修改开始，若当前结果有来源轮次，Revise 接收三张具名图：reference、current_render、previous_render。previous_render 根据当前轮次的 based_on_round 选择，不按文件时间猜测。`previous_revision` 标明 source_build、result_build、上轮 intent 以及实际 changes/addressed。Python 在提交 draft/revise 时保存 revision_intent，技术 repair 保留该记录，成功 review 后把它写入轮次归档。旧档案缺少 intent 时传 null，Creator 应明确无法验证原假设。
 
 Creator 先比较修改前后图像，简述上轮预期是否得到支持及有无退化，再提出下一项修正。相关结论仍写在现有 summary 中，不增加模型响应字段。此上下文在完整和增量 revise 中都提供。首次 revise 只有初稿，不能虚构此前的视觉修改实验。
 
-Frozen evaluator 本身仍不接收历史或 Creator 假设，避免评估被修改意图引导。Python 的 review.versus_previous 比较的是检查状态与排序，不等同于直接比较前后图片。前后图像的假设验证由下一次 Revise 承担；如果流程已停止，不会额外发起一次 Creator 调用。
+Dynamic evaluator 本身仍不接收历史或 Creator 假设，避免评估被修改意图引导。动态选卡模式的 review.versus_previous 为 null，因为检查集合不同，不能按 ID 或数量比较。前后图像的假设验证由下一次 Revise 承担；如果流程已停止，不会额外发起一次 Creator 调用。
 
 ## 独立评估和诊断入口
 
@@ -203,3 +203,15 @@ texture 模式允许有记录的整体平移或相位变化，但不放宽重复
 候选 judge 只接收 observation_scope、assumptions、evidence_limitations 和 reference_card 的 summaries、objects、checks，按冻结检查的 target、reference_evidence、required、allowed_variation、evidence_scope、depends_on 判断；rule_id 不授权新增检查。原冻结包及 frozen_sha256 不变。完整 rubric 仅用于建卡，本次未对 rubric 做大幅去重。
 
 模板修改后应重新建立匹配指纹的 reference card；若配置了显式 card_store，使用新的存储目录及输出版本，不改写历史冻结卡或实际调用导出。attempt 指纹覆盖 creator、shared 及当前模式的 visual-evaluator 或 review，brief 文本独立参与输入指纹。文档与单元测试通过不证明模型视觉质量改善，仍需真实模型实验验证。
+
+冻结卡片修订支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
+
+Creator 首次 revise 使用 `revision-strategy.md`；确认同一 continuous 会话已成功执行 revise 后，后续增量调用使用 `revision-refresh.md`。允许在已有 summary/changes 字段记录 exact-script 的 trial observation，后续未渲染编辑仍为预期效果。trial 是按需上限，不要求用满；正式验收仍由 pipeline 完成。节点拓扑通过只读 `list_preview_nodes()` 按需返回，`preview_node(output_id)` 仅渲染基础图；`trial_render()` 渲染当前编辑图并返回 color_metrics，正的颜色误差 delta 表示退化，纹理 ratio 接近 1 不证明几何匹配。
+
+### Periodic phase and colour-role calibration
+
+For clearly periodic references, texture mode now preserves global phase as well as repeat density, proportions and orientation. A shared wrap-around translation may align the crop without requiring random details or individual element identities to correspond. Ambiguous phase must be reported rather than inferred. Creator draft, full/incremental revision, self-review and independent evaluation share this contract.
+
+Once hosts are observable, major palette, colour coverage and inter-object lightness differences should be addressed before optional weathering. Construction separates base colour families and coverage from within-element modulation and overlays when the reference supports those separate roles. Final composited colour relationships must be checked alongside global colour metrics.
+
+`depends_on` remains an observability relation. The feedback adapter folds explicitly dependency-blocked checks into evidenced repair roots, but does not postpone observable differences until all ancestor properties match. It no longer labels an arbitrary major colour/detail ancestor as upstream structure. Related-check grouping remains available for supported shared causes; merely sharing a host is insufficient.

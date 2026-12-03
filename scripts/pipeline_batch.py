@@ -68,6 +68,8 @@ def main(argv=None):
     parser.add_argument('--output-version')
     parser.add_argument('--config', type=Path)
     parser.add_argument('--evaluator', type=int, choices=(0, 1), default=0)
+    parser.add_argument('--card-selection', choices=('dynamic', 'frozen'), default=None,
+                        help='visual evaluator mode for --evaluator 1 (default: evaluator.yaml)')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--jobs', type=int, default=1, help='maximum simultaneous cases across all selected agents')
     parser.add_argument('--max-rounds', type=int)
@@ -75,6 +77,8 @@ def main(argv=None):
     parser.add_argument('--timeout-seconds', type=int)
     parser.add_argument('--dry-run', action='store_true', help='print the commands without creating files or sessions')
     args = parser.parse_args(argv)
+    if args.card_selection is not None and not args.evaluator:
+        parser.error('--card-selection requires --evaluator 1')
     if args.jobs < 1 or (args.limit is not None and args.limit < 1):
         parser.error('--jobs and --limit must be positive')
     if not (ROOT / args.prompt_file).is_file():
@@ -100,7 +104,8 @@ def main(argv=None):
                            '--evaluator', str(args.evaluator), '--attempt', str(attempt)]
                 if agent == 'codex' and args.no_node_preview:
                     command.append('--no-node-preview')
-                for flag, value in [('--config', args.config), ('--max-rounds', args.max_rounds),
+                for flag, value in [('--config', args.config), ('--card-selection', args.card_selection),
+                                    ('--max-rounds', args.max_rounds),
                                     ('--timeout-seconds', args.timeout_seconds)]:
                     if value is not None:
                         command.extend([flag, str(value)])

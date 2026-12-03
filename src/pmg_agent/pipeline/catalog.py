@@ -103,6 +103,9 @@ def tools_for(settings):
                  'query', {'type': 'string', 'maxLength': 200}),
         ])
     if settings.get('preview_package'):
+        tools.append({'name': 'list_preview_nodes', 'description': 'List output IDs, types and connections of the supplied base graph.',
+                      'annotations': {'readOnlyHint': True, 'openWorldHint': False},
+                      'inputSchema': {'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}})
         tools.append(tool('preview_node', 'Render and view an intermediate output of the current base graph.',
                           'output_id', {'type': 'string'}))
     if settings.get('trial_render') and settings.get('edit_build'):
@@ -120,10 +123,15 @@ def query(settings, name, args):
     tool = next((item for item in tools_for(settings) if name == item['name']), None)
     if not tool or set(args) != set(tool['inputSchema']['required']):
         raise ValueError('Unknown tool or arguments')
+    if name == 'list_preview_nodes':
+        from pmg_agent.pipeline.node_preview import ports
+        return [{'type': 'text', 'text': json.dumps(ports(settings['preview_package']))}]
     if name == 'trial_render':
         from pmg_agent.pipeline.trial_render import render_trial
         trial = settings['trial_render']
-        record = render_trial(settings['edit_build'], trial['directory'], trial['stem'], trial['limit'])
+        record = render_trial(settings['edit_build'], trial['directory'], trial['stem'], trial['limit'],
+                              reference=trial.get('reference'), base_render=trial.get('base_render'),
+                              base_build=trial.get('base_build'))
         content = [{'type': 'text', 'text': json.dumps(record, ensure_ascii=False)}]
         if record['status'] == 'passed':
             content.append({'type': 'image', 'mimeType': 'image/png',

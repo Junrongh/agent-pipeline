@@ -82,6 +82,41 @@ class PipelineStages(unittest.TestCase):
         self.script.write_text('first', encoding='utf-8')
         self.assertEqual(self.fake_build('005')['round'], 2)
 
+    def test_dynamic_selection_two_images_no_cache_and_restart_integrity(self):
+        self.fake_build('001')
+        answer = {**card_answer(), 'protocol_version': open_rubric.DYNAMIC_PROTOCOL,
+                  'phase': 'evaluate_dynamic', 'evaluations': [{'check_id': 'R01', 'status': 'match'}],
+                  'render_analysis': dict.fromkeys(open_rubric.LAYER_NAMES, 'lines'),
+                  'layer_summaries': dict.fromkeys(open_rubric.LAYER_NAMES, 'lines')}
+        seen = []
+        def session(prompt, images, cwd, timeout, out, err):
+            seen.append(images)
+            print(json.dumps({'type': 'thread.started', 'thread_id': 'dynamic-test'}), file=out)
+            self.assertEqual(len(images), 2)
+            self.assertIn('Complete generic rubric:', prompt)
+            print(json.dumps({'type': 'item.completed', 'item': {'type': 'agent_message',
+                              'text': json.dumps(answer)}}), file=out)
+            return 0
+        def evaluate():
+            return stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
+                                         self.settings, session, None, None, 6, root=self.root)
+        result = evaluate()
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertEqual(result['selection_mode'], 'dynamic')
+        self.assertFalse((self.attempt / 'card.json').exists())
+        path = self.attempt / 'builds/001/evaluation/card.json'
+        card = read(path)
+        self.assertTrue(card['candidate_visible_during_card_creation'])
+        self.assertEqual(evaluate(), result)
+        self.assertEqual(len(seen), 1)
+        card['package']['reference_card']['checks'][0]['required'] = 'tampered'
+        path.write_text(json.dumps(card))
+        with self.assertRaisesRegex(ValueError, 'edited'):
+            evaluate()
+        bad = {**answer, 'evaluations': []}
+        self.assertTrue(open_rubric.dynamic_errors(bad, 'texture'))
+        self.assertTrue(open_rubric.dynamic_errors(answer, 'layout'))
+
     def test_frozen_card_reuse_judge_retry_publish_and_unavailable(self):
         self.fake_build('001')
         self.script.write_text('second', encoding='utf-8')
@@ -152,7 +187,7 @@ class PipelineStages(unittest.TestCase):
         self.fake_build('001')
         layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'Boundary obscured')
         evaluation = {**base_answer('evaluate_frozen'), 'evaluations': [
-            {'check_id': 'R01', 'status': 'uncertain', 'candidate_evidence': 'Boundary obscured',
+            {'check_id': 'R01', 'status': 'uncertain', 'uncertain_cause': 'evidence_insufficient', 'candidate_evidence': 'Boundary obscured',
              'comparison': 'Cannot determine continuity', 'inspection_scope': 'Whole tile',
              'suggestion': 'Provide a comparable boundary crop', 'related_check_ids': [],
              'evidence': 'insufficient', 'severity': None, 'severity_reason': 'The boundary is not visible'}],
@@ -199,19 +234,25 @@ class PipelineStages(unittest.TestCase):
                                   'text': json.dumps(next(answers))}}) + '\n')
             return 0
 
+        self.settings = replace(self.settings, early_stop_minor_max=1)
         args = (self.reference, 'codex', 'model', self.settings, session)
         with patch.object(open_rubric, 'prompt', wraps=open_rubric.prompt) as prompts:
             card = stages.prepare_card(self.attempt, *args, root=self.root)
-            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 0, root=self.root)
+            result = stages.evaluate_build(self.attempt, '001', 0, *args, card, None, 6, root=self.root)
         self.assertEqual([call.kwargs['image_access_mode'] for call in prompts.call_args_list], ['mcp', 'mcp'])
         self.assertEqual(result['stop_reason'], 'only_minor_differences')
         self.assertEqual(result['next'], [])
         self.assertEqual(result['accept_minor_max'], 3)
         done = read(self.attempt / 'builds/001/evaluation/done.json')
         self.assertEqual(done['inputs']['accept_minor_max'], 3)
+        self.assertEqual(done['inputs']['early_stop_minor_max'], 1)
+        self.assertEqual(result['early_stop_minor_max'], 1)
         with self.assertRaisesRegex(ValueError, 'no longer matches its inputs'):
             stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
-                                  replace(self.settings, accept_minor_max=0), session, card, None, 0, root=self.root)
+                                  replace(self.settings, early_stop_minor_max=0), session, card, None, 6, root=self.root)
+        with self.assertRaisesRegex(ValueError, 'no longer matches its inputs'):
+            stages.evaluate_build(self.attempt, '001', 0, self.reference, 'codex', 'model',
+                                  replace(self.settings, accept_minor_max=0), session, card, None, 6, root=self.root)
 
     def test_non_codex_card_and_judge_receive_only_mcp_image_instructions(self):
         layers = dict.fromkeys(open_rubric.LAYER_NAMES, 'lines')

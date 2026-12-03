@@ -350,7 +350,8 @@ class EvaluationWorker:
             return review_module.unavailable(self.run_evaluator, name, number, done.get('reason') or 'unavailable')
         return review_module.derive(self.run_evaluator, feedback, self._card(),
                                     self._previous_review(name), number >= self.max_rounds, feedback_sha256,
-                                    accept_minor_max=self.config.open_rubric.accept_minor_max)
+                                    accept_minor_max=self.config.open_rubric.accept_minor_max,
+                                    early_stop_minor_max=self.config.open_rubric.early_stop_minor_max)
 
     def _previous_review(self, name):
         """The latest earlier ok review, trusting only files this worker wrote; None when there is none.

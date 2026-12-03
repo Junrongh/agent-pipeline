@@ -288,7 +288,8 @@ class ModelCallTests(unittest.TestCase):
         self.assertIn(base.read_bytes().decode('utf-8-sig'), self.prompt)
         self.assertIn('preserve the gaps', self.prompt)
         self.assertIn('preview_node(output_id)', self.prompt)
-        self.assertIn('current-output', self.prompt)
+        self.assertNotIn('current-output', self.prompt)
+        self.assertIn('list_preview_nodes()', self.prompt)
         for prompt in (repair_prompt, self.prompt):
             for repeated in ('# pysbs quick reference', '## Procedural construction',
                              'Material brief:', self.args['brief']):
@@ -299,7 +300,7 @@ class ModelCallTests(unittest.TestCase):
             self.assertLess(len(prompt), len(draft_prompt))
         self.assertNotIn('## Visual revision strategy', repair_prompt)
         self.assertEqual(self.prompt.count('## Visual revision strategy'), 1)
-        self.assertGreater(self.prompt.index('## Visual revision strategy'), self.prompt.index('current-output'))
+        self.assertGreater(self.prompt.index('## Visual revision strategy'), self.prompt.index('list_preview_nodes()'))
         self.assertIn('keep unrelated structure, random seeds', self.prompt)
         self.assertIn('Do not flatten texture', self.prompt)
         archive = self.args['call_dir']

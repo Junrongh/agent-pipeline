@@ -68,7 +68,7 @@ def launch_session(agent, config, prompt, images, directory, timeout, stdout, st
             for key, value in server_config.items():
                 arguments += ['-c', f'mcp_servers.pmg.{key}={json.dumps(value)}']
             arguments += ['-c', 'mcp_servers.pmg.required=true']
-            enabled = (*CREATOR_TOOLS, 'preview_node') if settings.get('preview_package') else CREATOR_TOOLS
+            enabled = (*CREATOR_TOOLS, 'list_preview_nodes', 'preview_node') if settings.get('preview_package') else CREATOR_TOOLS
             if settings.get('edit_build'):
                 enabled = (*enabled, 'edit_build')
             if settings.get('trial_render'):
@@ -246,8 +246,7 @@ def _prompt(action, agent, brief, names, context, base, *, workspace=False, incr
     if base is not None:
         prompts.append(f'Exact base build.py:\n{base}\n')
     if preview_ports is not None:
-        prompts.append(read_prompt('creator/tools/node-preview.md')
-                       + json.dumps(preview_ports, separators=(',', ':')))
+        prompts.append(read_prompt('creator/tools/node-preview.md'))
     if action == 'revise':
         # Refresh the current action's constraints after every large dynamic input.
         strategy = 'revision-refresh' if incremental and not first_revise else 'revision-strategy'
@@ -570,7 +569,10 @@ def run_agent_call(action, *, agent, config, reference, brief, work_dir, call_di
             budget_file = trial_dir / 'budget.json'
             used = len(json.loads(budget_file.read_text(encoding='utf-8'))['trials']) if budget_file.exists() else 0
             config = {**config, '_trial_render': {'directory': str(trial_dir),
-                                                 'stem': context['stem'], 'limit': trial_limit}}
+                                                 'stem': context['stem'], 'limit': trial_limit,
+                                                 'reference': str(work_dir / names[0][1]),
+                                                 'base_render': str(work_dir / ('current_render' + Path(render).suffix.lower())),
+                                                 'base_build': context.get('base_build')}}
             trial_budget = {'limit': trial_limit, 'used': used}
             metadata['trial_render'] = {**config['_trial_render'], 'used_at_start': used}
         if config.get('_node_preview') and agent == 'codex' and action == 'revise':

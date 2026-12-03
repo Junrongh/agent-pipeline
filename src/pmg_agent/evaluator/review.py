@@ -37,7 +37,7 @@ def _observations(feedback, card, number):
                 rows.append({'criterion': item['id'], 'rule_id': item.get('rule_id'),
                              'aspect': ASPECTS.get(layers.get(item['id']), DEFAULT_ASPECT),
                              **open_rubric.assessment(item),
-                             'status': status, 'render': item['candidate_observation'], 'difference': item['difference'],
+                             'status': 'blocked' if item.get('uncertain_cause') == 'dependency_blocked' else status, 'render': item['candidate_observation'], 'difference': item['difference'],
                              'suggestion': item.get('suggestion')})
     return [{'id': f'r{number}-d{index}', **row} for index, row in enumerate(rows, 1)]
 
@@ -54,30 +54,41 @@ def _versus(row, statuses, severities, previous):
     for name, status in statuses.items():
         prev_status = earlier.get(name)
         prev_sev, cur_sev = earlier_sev.get(name), severities.get(name)
-        if prev_status == 'difference' and (
-                status == 'match' or (status == 'difference' and prev_sev == 'major' and cur_sev == 'minor')):
+        def item_key(state, severity):
+            return open_rubric.round_key({
+                'difference': int(state == 'difference'),
+                'uncertain': int(state in ('uncertain', 'blocked')),
+                'blocked': int(state == 'blocked'),
+                'difference_severity': {severity or 'unknown': 1} if state == 'difference' else {}})
+
+        if prev_status is None:
+            continue
+        current_key, previous_key = item_key(status, cur_sev), item_key(prev_status, prev_sev)
+        if prev_status in ('match', 'difference') and status in ('uncertain', 'blocked'):
+            regressions.append(name)
+        elif current_key > previous_key:
             improved.append(name)
-        elif prev_status == 'match' and status == 'difference':
-            (minor_shifts if cur_sev == 'minor' else regressions).append(name)
-        elif prev_status in ('match', 'difference') and status == 'uncertain':
-            regressions.append(name)
-        elif prev_status == 'difference' and status == 'difference' and prev_sev == 'minor' and cur_sev == 'major':
-            regressions.append(name)
+        elif current_key < previous_key:
+            (minor_shifts if prev_status == 'match' and status == 'difference'
+             and cur_sev == 'minor' else regressions).append(name)
     return {'against_round': previous['round'],
             'overall': 'better' if now > before else 'worse' if now < before else 'same',
             'improved': improved, 'regressions': regressions, 'minor_shifts': minor_shifts}
 
 
 def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256, *,
-           accept_minor_max=open_rubric.DEFAULT_ACCEPT_MINOR_MAX):
+           accept_minor_max=open_rubric.DEFAULT_ACCEPT_MINOR_MAX, early_stop_minor_max=0):
     """The review of an evaluated round from its ok feedback.
 
     `card` is the loaded card.json, `previous` the latest earlier ok review (or None), `last_round` whether this round
     is the last allowed. All matches stop with matches; uncertainty alone stops with evidence_insufficient, without
-    accepting the result. Bounded minor-only differences stop with acceptance at the last round."""
+    accepting the result. Minor-only differences may stop early at the configured stricter threshold;
+    the delivery threshold applies at the last round."""
+    feedback = open_rubric.normalize_feedback(feedback, open_rubric.checks(card))
     number, build = feedback['round'], feedback['build']
     observations = _observations(feedback, card, number)
-    statuses = {item['id']: item['status'] for item in feedback['criteria']}
+    statuses = {item['id']: ('blocked' if item.get('uncertain_cause') == 'dependency_blocked' else item['status'])
+                for item in feedback['criteria']}
     severities = {item['id']: open_rubric.assessment(item)['severity'] for item in feedback['criteria']}
     row = open_rubric.ranking_row(feedback)
     judge_decision = open_rubric.decision(feedback['counts'])
@@ -85,7 +96,8 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
         decision, reason = 'stop', 'matches'
     elif judge_decision == 'needs_evidence':
         decision, reason = 'stop', 'evidence_insufficient'
-    elif last_round and open_rubric.accepts_minor_only(row, accept_minor_max):
+    elif open_rubric.accepts_minor_only(row, accept_minor_max if last_round else
+                                        min(early_stop_minor_max, accept_minor_max)):
         decision, reason = 'stop', 'only_minor_differences'
     elif last_round:
         decision, reason = 'stop', 'round_limit'
@@ -101,9 +113,14 @@ def derive(run_evaluator, feedback, card, previous, last_round, feedback_sha256,
     return {'status': 'ok', **head(run_evaluator, build, number), 'library_version': feedback.get('library_version'),
             'protocol_version': feedback.get('protocol_version'),
             'judge_decision': judge_decision, 'feedback_sha256': feedback_sha256,
-            'observations': observations, 'versus_previous': _versus(row, statuses, severities, previous) if number else None,
+            'selection_mode': feedback.get('selection_mode', 'frozen'),
+            'observations': observations, 'versus_previous': (None if feedback.get('selection_mode') == 'dynamic'
+                else _versus(row, statuses, severities, previous) if number else None),
+            'comparison_note': ('Round-local checks are not comparable by ID or count.'
+                                if feedback.get('selection_mode') == 'dynamic' else None),
             'decision': decision, 'stop_reason': reason, 'next': suggestions,
             'evidence_requests': [{'criterion': item['id'], 'request': item.get('suggestion')}
-                                  for item in feedback['criteria'] if item['status'] == 'uncertain'],
+                                  for item in feedback['criteria'] if item['status'] == 'uncertain'
+                                  and item.get('uncertain_cause') != 'dependency_blocked'],
             'statuses': statuses, 'severities': severities, 'ranking_row': row,
-            'accept_minor_max': accept_minor_max}
+            'accept_minor_max': accept_minor_max, 'early_stop_minor_max': early_stop_minor_max}

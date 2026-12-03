@@ -49,8 +49,10 @@ def main():
                       help='maximum number of revision rounds after the initial render (round 0)')
     task.add_argument('--evaluator', type=int, choices=(0, 1), default=0,
                       help='0 (default): no evaluator, the agent judges its own rounds; 1: the rubric-1113 evaluator, '
-                           'fresh read-only sessions of the same agent and model compare each round with the '
-                           "reference's frozen card of checks (codex, claude, gemini; a missing card is created first)")
+                           'fresh read-only sessions of the same agent and model compare each render with the '
+                           'reference (codex, claude, gemini)')
+    task.add_argument('--card-selection', choices=('dynamic', 'frozen'), default=None,
+                      help='visual evaluator mode for --evaluator 1 (default: evaluator.yaml; with --resume: saved mode)')
     task.add_argument('--timeout-seconds', type=int, default=1800)
     task.add_argument('--config', type=Path, default=ROOT / 'config/llm.yaml')
     task.add_argument('--usage-pricing', type=Path, default=ROOT / 'config/model-pricing.json')
@@ -107,6 +109,8 @@ def main():
     if args.command == 'cli':
         from .agents.cli import codex_cli, run_dsh, run_claude, run_gemini
         return {'codex': codex_cli, 'dsh': run_dsh, 'claude': run_claude, 'gemini': run_gemini}[args.agent](args.arguments)
+    if args.card_selection is not None and not args.evaluator:
+        parser.error('--card-selection requires --evaluator 1')
     if args.attempt < 1 or (args.attempt > MAX_ATTEMPTS and not args.no_attempt_limit):
         parser.error(f'--attempt must be between 1 and {MAX_ATTEMPTS} (--no-attempt-limit lifts the cap)')
     if not 0 < args.timeout_seconds <= 3600:

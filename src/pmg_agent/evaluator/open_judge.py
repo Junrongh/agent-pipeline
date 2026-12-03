@@ -111,7 +111,8 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
     """One build's feedback, without the rounds-so-far trajectory; raises when the judge cannot answer.
 
     `card` is the loaded card.json; its frozen hash must still be the one the task froze in run.evaluator."""
-    if card['frozen_sha256'] != run_evaluator.get('rubric_sha256'):
+    dynamic = card is None
+    if not dynamic and card['frozen_sha256'] != run_evaluator.get('rubric_sha256'):
         raise RuntimeError('the reference card changed since the task started')
     render = build / files.RENDER
     if render.is_symlink() or not render.is_file():
@@ -120,16 +121,29 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
     shutil.copyfile(render, snapshot)
     folder = judge_folder(workspace, name)
     images = write_images(folder, reference_path, snapshot)
-    reference_card = card['package']['reference_card']
     access_mode = getattr(session, 'image_access_mode', 'files')
-    prompt = open_rubric.prompt('evaluate', agent, [(role, path.as_posix()) for role, path in images],
-                                card['match_mode'], open_rubric.judge_package(card['package']),
+    prompt = open_rubric.prompt('dynamic' if dynamic else 'evaluate', agent,
+                                [(role, path.as_posix()) for role, path in images],
+                                settings.match_mode if dynamic else card['match_mode'],
+                                None if dynamic else open_rubric.judge_package(card['package']),
                                 image_access_mode=access_mode)
     out = temporary / 'judge'
     out.mkdir()
+    validate = (lambda answer: open_rubric.dynamic_errors(answer, settings.match_mode)) if dynamic else (
+        lambda answer: open_rubric.evaluation_errors(answer, card['package']['reference_card']))
     data = call(session, agent, settings, folder, prompt, [path for _, path in images],
-                lambda answer: open_rubric.raise_for(open_rubric.evaluation_errors(answer, reference_card)),
-                name, context, out)
+                lambda answer: open_rubric.raise_for(validate(answer)), name, context, out)
+    if dynamic:
+        package = {key: data[key] for key in ('observation_scope', 'assumptions', 'evidence_limitations', 'reference_card')}
+        card = {'protocol_version': open_rubric.DYNAMIC_PROTOCOL, 'rubric_version': open_rubric.RUBRIC_VERSION,
+                'kind': 'round_card', 'selection_mode': 'dynamic', 'round': number, 'build': name,
+                'reference_sha256': file_digest(reference_path), 'render_sha256': file_digest(snapshot),
+                'rubric_sha256': open_rubric.rubric_sha256(), 'match_mode': settings.match_mode,
+                'judge': {'agent': agent, 'model': run_evaluator.get('judge_model')},
+                'candidate_visible_during_card_creation': True,
+                'frozen_sha256': open_rubric.sha256(open_rubric.canonical(package)), 'package': package}
+        dump(temporary / 'card.json', card)
+    reference_card = card['package']['reference_card']
     dump(out / 'result.json', data)
     by_check = {item['check_id']: item for item in data['evaluations']}
     # a match evaluation may be compact (id and status only): its text fields become None, its related list []
@@ -141,15 +155,17 @@ def judge(session, agent, settings, run_evaluator, card, workspace, reference_pa
                  **open_rubric.assessment(by_check[check['check_id']]),
                  'related_check_ids': by_check[check['check_id']].get('related_check_ids') or []}
                 for check in reference_card['checks']]
+    criteria = open_rubric.classify_uncertainty(criteria, reference_card['checks'])
     count = open_rubric.counts(criteria)
     return {
+        'selection_mode': 'dynamic' if dynamic else 'frozen',
         'build': name, 'round': number, 'status': 'ok', 'decision': open_rubric.decision(count),
         'protocol_version': data['protocol_version'],
         'judge_agent': agent, 'judge_model': run_evaluator.get('judge_model'),
         'library_version': open_rubric.VERSION, 'rubric_version': card['rubric_version'],
         'targets_sha256': card['frozen_sha256'], 'render_sha256': file_digest(snapshot),
         'counts': count, 'criteria': criteria,
-        'improvements': open_rubric.improvements(number, [check['check_id'] for check in reference_card['checks']], criteria),
+        'improvements': open_rubric.improvements(number, [check['check_id'] for check in reference_card['checks']], criteria, reference_card['checks']),
         'frozen_targets': {check['check_id']: check['required'] for check in reference_card['checks']},
         'layer_summaries': data['layer_summaries'], 'cost': context['cost'], 'call_record': 'judge/call-record.json'}
 
@@ -167,11 +183,12 @@ def markdown(feedback):
              'Note: the judge only saw the reference and this round\'s render, not your script, notes or earlier rounds. '
              'Every check has exactly one status: match, difference or uncertain. There are no scores.', '',
              f'Counts: match {count["match"]}, difference {count["difference"]}, uncertain {count["uncertain"]} '
-             '(information only).', '', '## Checks', '',
+             f'(blocked {count.get("blocked", 0)}, external evidence uncertainty {count.get("evidence_uncertain", count["uncertain"])}; information only).', '', '## Checks', '',
              '| id | rule | target | status | severity | evidence | severity reason | comparison | suggestion |',
              '|---|---|---|---|---|---|---|---|---|']
     for item in feedback['criteria']:
-        lines.append(f'| {_cell(item["id"])} | {_cell(item["rule_id"])} | {_cell(item["name"])} | {_cell(item["status"])} | '
+        display_status = 'blocked' if item.get('uncertain_cause') == 'dependency_blocked' else item['status']
+        lines.append(f'| {_cell(item["id"])} | {_cell(item["rule_id"])} | {_cell(item["name"])} | {_cell(display_status)} | '
                      f'{_cell(open_rubric.assessment(item)["severity"])} | '
                      f'{_cell(open_rubric.assessment(item)["evidence"])} | '
                      f'{_cell(item.get("severity_reason"))} | {_cell(item["difference"])} | {_cell(item["suggestion"])} |')
@@ -181,6 +198,6 @@ def markdown(feedback):
                   for item in feedback['improvements']]
     else:
         lines.append('- none')
-    lines += ['', '## Frozen reference requirements', '']
+    lines += ['', '## Reference requirements for this round', '']
     lines += [f'- {key}: {_cell(value)}' for key, value in feedback['frozen_targets'].items()]
     return '\n'.join(lines) + '\n'
