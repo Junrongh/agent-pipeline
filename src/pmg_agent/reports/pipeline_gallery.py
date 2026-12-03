@@ -120,6 +120,7 @@ def build_detail(page, build_dir, attempt, row):
         body += f'<p>{escaped(doc.get("failed_step"))}</p><pre>{escaped(doc.get("error"))}</pre>'
     files = [('Script', asset(build_dir, 'build.py')), ('Diff', asset(attempt, row.get('script_diff'))),
              ('Build record', asset(build_dir, 'build.json')),
+             ('Round card', asset(build_dir, 'evaluation/card.json')),
              ('Feedback', asset(build_dir, 'evaluation/feedback.json')),
              ('Review', asset(build_dir, 'evaluation/review.json'))]
     graph = next(iter(sorted(build_dir.glob('*.sbs'))), None)
@@ -136,10 +137,16 @@ def build_detail(page, build_dir, attempt, row):
 def attempt_detail(page, attempt):
     state = read(attempt / 'state.json')
     rounds = read(attempt / 'rounds.json')
+    snapshot = read(attempt / 'config.snapshot.json')
     rows = {str(r['build']): r for r in rounds.get('rounds', []) if isinstance(r, dict) and 'build' in r}
     body = f'<section><h2>{escaped(attempt.name)}</h2>' + facts([
         ('Phase', state.get('phase')), ('Final round', rounds.get('final_round')),
         ('Delivered round', rounds.get('delivered_round')), ('Delivered build', rounds.get('delivered_build'))])
+    if snapshot.get('judged'):
+        body += facts([('Card selection', snapshot.get('card_selection') or 'frozen')])
+    card = asset(attempt, 'card.json')
+    if card:
+        body += '<p>' + link(page, card, 'Frozen reference card') + '</p>'
     for build_dir in sorted((attempt / 'builds').glob('*')):
         if build_dir.is_dir() and build_dir.name.isdigit():
             body += build_detail(page, build_dir, attempt, rows.get(build_dir.name, {}))

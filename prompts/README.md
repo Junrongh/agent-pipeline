@@ -22,7 +22,7 @@
 1. Python 读取参考图、brief、模型和预算配置，建立 attempt 及调用记录。
 2. Creator 接收 `draft` 请求，提交 `build.py` 和工作记录。judged 模式此时不调用 evaluator，也不准备 reference card。
 3. Python 执行脚本，检查 SBS 结构和参数，编译、渲染。任何技术步骤失败，进入 `repair`，传入准确的失败脚本和诊断，再次构建。
-4. 构建成功后进入 review。`--evaluator 0` 使用独立 self-review；`--evaluator 1` 使用 Dynamic visual evaluator。review 产生观察、停止判断和下一轮建议，Python 另外计算颜色指标。
+4. 构建成功后进入 review。`--evaluator 0` 使用独立 self-review，`--evaluator 1` 使用 open-rubric visual evaluator。review 产生观察、停止判断和下一轮建议，Python 另外计算颜色指标。
 5. 需要继续时进入 `revise`，以当前构建、渲染图、待处理建议及颜色指标为输入，然后回到构建步骤。技术修复和视觉修改是不同动作。
 6. 停止或达到轮次上限后，Python 选择交付构建并执行交付验证。技术修复预算耗尽时，如果已有成功评审的候选，会走已有候选的回退交付逻辑。没有可用候选则失败。交付选择和验证没有额外模型 prompt。
 
@@ -99,14 +99,18 @@ Draft 只接收初始构建需要的规则。Revise 的策略全文或简短提�
 
 每轮仍提供准确的 base script；节点拓扑改由 `list_preview_nodes()` 按需查询，避免依赖历史脚本或失去节点定位依据。这些调整减少重复并刷新当前约束，不会删除 Codex 连续会话已经累计的历史，也未增加自动压缩或会话重启机制。是否改善多轮生成质量仍需真实模型对照实验验证。
 
-## Dynamic visual evaluator 的组合
+## Visual evaluator 的选卡模式
 
-`--evaluator 1` 每轮正式渲染完成后，用独立会话输入 reference 和当前 render。
+单任务 `run` 和 `scripts/pipeline_batch.py` 在 `--evaluator 1` 下均支持 `--card-selection {dynamic,frozen}`。省略时使用 `config/evaluator.yaml` 的 `open_rubric.card_selection`，默认 `dynamic`。单任务 `--resume` 继承已保存的模式。
+
+动态模式在每轮正式渲染完成后，用独立会话输入 reference 和当前 render。
 `evaluate-dynamic.md` 组合 `common.md`、通用 `rubric.md` 和图片访问说明；一次回答输出本轮 `reference_card`（对象、检查、九组选择理由）及每项评价。每轮重新选择，reference 要求不可为迁就 render 而放宽，三层均需覆盖。
 
 每轮 `builds/<build>/evaluation/card.json` 保存选择及两张图片的哈希，`judge/result.json` 保存完整回答。draft 无 reference-only 调用，不读取共享卡片缓存。校验、重试及原子归档保留。
 
-check_id 仅在本轮有效，`versus_previous` 为 null，不以检查数量排名；交付最新有效评审轮，技术验证失败时按现有 fallback 处理。验收规则（major / minor / uncertain）保持不变。历史 `prepare-cards` / `rejudge` 仍使用 `reference-card.md` 与 `evaluate-candidate.md`，不属于动态主流程。
+动态模式的 check_id 仅在本轮有效，`versus_previous` 为 null，交付最新有效评审轮。
+
+冻结模式与 draft 并行通过 `reference-card.md` 准备参考卡，存入 attempt 的 `card.json`。每轮通过 `evaluate-candidate.md` 使用相同检查，按检查 ID 生成 `versus_previous`，并按 `fixed_card_rank` 选择交付轮。两个模式的指纹均覆盖 `common.md`、`rubric.md` 和各自使用的模板。
 
 ## Evaluator 到 Revise 的交接约定
 

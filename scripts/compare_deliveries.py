@@ -63,6 +63,10 @@ def generate(args):
         ref=case/m['images']['reference']
         if m['input']['sha256']!=ref_hash or digest(ref)!=ref_hash:raise ValueError(f'Reference mismatch: {case}')
         run=m['run'];number=run['attempts'];attempt=case/'evidence'/f'attempt-{number}'
+        evaluator=run.get('evaluator') or {};snapshot=read(attempt/'config.snapshot.json')
+        card_selection=evaluator.get('card_selection') or snapshot.get('card_selection')
+        if card_selection is None and (snapshot.get('judged') or evaluator.get('mode')=='open-rubric'):
+            card_selection='frozen'
         usage=read(attempt/'usage.json')
         if not usage:
             top=read(case/'usage.json');usage=next((v for v in top.get('attempts',[]) if v['attempt']==number),top)
@@ -87,7 +91,8 @@ def generate(args):
         diag=dict(diagnostic or {})
         for row in diag.get('failed_calls',[]):row['link']=url(case/row['path'])
         return dict(img=url(image) if final else None,package=url(package),rounds=rounds,chosen=chosen,recorded_choice=recorded,
-                    attempt=number,session_strategy=run.get('session_strategy'),status=m['status'],visual=m['validation']['visual']['status'],
+                    attempt=number,session_strategy=run.get('session_strategy'),card_selection=card_selection,
+                    status=m['status'],visual=m['validation']['visual']['status'],
                     seconds=seconds,tokens=usage.get('tokens') or {},money=usage.get('money') or {},manifest=url(case/'manifest.json'),
                     metrics=scores(reference,image) if final else {},diagnostic=diag)
     cases=[]

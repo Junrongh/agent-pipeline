@@ -9,6 +9,7 @@ from unittest.mock import patch
 from pmg_agent.pipeline import runner
 from pmg_agent.pipeline import calls
 from pmg_agent.pipeline.state import read, write
+from pmg_agent.task.delivery import digest
 
 
 class RecoveryTests(unittest.TestCase):
@@ -20,26 +21,128 @@ class RecoveryTests(unittest.TestCase):
                      'prompts/shared/images.txt', 'prompts/review/self-review.md',
                      'prompts/visual-evaluator/common.md', 'prompts/category-evaluator/system.txt',
                      'prompts/tasks/material-brief.md']
+            paths += [f'prompts/visual-evaluator/{name}' for name in
+                      ('rubric.md', 'reference-card.md', 'evaluate-candidate.md', 'evaluate-dynamic.md')]
             for name in paths:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
+            (root / 'config/evaluator.yaml').write_text('open_rubric: {}\n')
             args = SimpleNamespace(config='config/agents.yaml', agent='codex', attempt=1, evaluator=False,
                                    max_rounds=2, max_calls=5, max_repairs=1, call_retries=0, timeout_seconds=60)
             config = {'openai': {'provider': 'test'}}
             with patch.object(runner, 'ROOT', root):
-                fingerprint = lambda: runner._fingerprint(args, root / 'reference.png', 'brief', config, 'model', 'v')
+                def fingerprint(mode=None):
+                    return runner._fingerprint(args, root / 'reference.png', 'brief', config, 'model', 'v',
+                                               card_selection=mode)
                 before = fingerprint()
                 (root / 'prompts/category-evaluator/system.txt').write_text('unrelated change')
                 self.assertEqual(before, fingerprint())
                 (root / 'prompts/review/self-review.md').write_text('self review change')
                 self.assertNotEqual(before, fingerprint())
                 args.evaluator = True
-                judged = fingerprint()
+                judged = fingerprint('dynamic')
                 self.assertNotIn('prompts/review/self-review.md', judged['assets'])
                 self.assertIn('prompts/visual-evaluator/common.md', judged['assets'])
                 self.assertIn('prompts/creator/protocols/workspace-edit.md', judged['assets'])
                 self.assertNotIn('prompts/tasks/material-brief.md', judged['assets'])
+                for mode, templates, unused in [
+                    ('dynamic', {'evaluate-dynamic.md'}, 'reference-card.md'),
+                    ('frozen', {'reference-card.md', 'evaluate-candidate.md'}, 'evaluate-dynamic.md'),
+                ]:
+                    with self.subTest(mode=mode):
+                        before = fingerprint(mode)
+                        active = {Path(name).name for name in before['assets'] if name.startswith('prompts/visual-evaluator/')}
+                        self.assertEqual(active, {'common.md', 'rubric.md'} | templates)
+                        (root / 'prompts/visual-evaluator' / unused).write_text(f'unused by {mode}')
+                        self.assertEqual(before, fingerprint(mode))
+                        (root / 'prompts/visual-evaluator/common.md').write_text(f'used by {mode}')
+                        self.assertNotEqual(before, fingerprint(mode))
+
+    def exercise_resume(self, mode, *, legacy_key=None, old_assets=False, explicit=None, change_active=False):
+        with TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            reference = root / 'input.png'
+            reference.write_bytes(b'image')
+            case = root / 'output/versions/v/codex/model/input'
+            attempt = case / 'evidence/attempt-1'
+            args = SimpleNamespace(reference=reference, prompt='brief', prompt_file=None, config='agents.yaml',
+                                   agent='codex', output_version='v', evaluator=1, preview_prompt=False,
+                                   resume=True, attempt=1, usage_pricing=None, card_selection=explicit,
+                                   max_rounds=2, max_calls=5, max_repairs=1, call_retries=0, timeout_seconds=60)
+            config = {'openai': {'provider': 'fixture', 'model': 'model'}}
+            yaml_path = root / 'config/evaluator.yaml'
+            for name in ('agents.yaml', 'docs/PYSBS-GUIDE.md', 'config/designer.yaml',
+                         'prompts/visual-evaluator/common.md', 'prompts/visual-evaluator/rubric.md',
+                         'prompts/visual-evaluator/evaluate-dynamic.md', 'prompts/visual-evaluator/reference-card.md',
+                         'prompts/visual-evaluator/evaluate-candidate.md'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name, encoding='utf-8')
+            yaml_path.write_text('open_rubric:\n  match_mode: texture\n', encoding='utf-8')
+            stack.enter_context(patch.object(runner, 'ROOT', root))
+            snapshot = runner._fingerprint(args, reference, 'brief', config, 'model', 'v', card_selection=mode)
+            snapshot.update(cli_version=None, node_preview=True)
+            if legacy_key == 'missing':
+                snapshot.pop('card_selection')
+            elif legacy_key == 'null':
+                snapshot['card_selection'] = None
+            if old_assets:
+                snapshot['assets']['config/evaluator.yaml'] = digest(yaml_path)
+                for path in (root / 'prompts/visual-evaluator').glob('*.md'):
+                    snapshot['assets'][path.relative_to(root).as_posix()] = digest(path)
+            write(attempt / 'config.snapshot.json', snapshot)
+            write(attempt / 'state.json', {'phase': 'delivery', 'started_at': runner.now()})
+            default = 'dynamic' if mode == 'frozen' else 'frozen'
+            with yaml_path.open('a', encoding='utf-8') as stream:
+                stream.write(f'  card_selection: {default}\n')
+            edited = 'common.md' if change_active else ('evaluate-dynamic.md' if mode == 'frozen' else 'reference-card.md')
+            (root / 'prompts/visual-evaluator' / edited).write_text('changed', encoding='utf-8')
+            for name, value in {'read_input': (reference, 'brief'), 'load_config': config, 'case_directory': case,
+                                'load_toolchain': None, 'summarize_calls': [], 'clean_calls': None}.items():
+                stack.enter_context(patch.object(runner, name, return_value=value))
+            stack.enter_context(patch.object(runner.evaluator_config, 'load',
+                                             return_value=SimpleNamespace(open_rubric=SimpleNamespace(card_selection=default))))
+            stack.enter_context(patch.object(runner.importlib.util, 'find_spec', return_value=object()))
+            prepare = stack.enter_context(patch.object(runner, 'prepare_card', return_value={'fixture': True}))
+
+            def deliver(task, manifest):
+                self.assertEqual(task.snap['card_selection'], mode)
+                if mode == 'frozen':
+                    self.assertEqual(task.card_future.result(), {'fixture': True})
+                manifest.update(status='failed', delivered_build='001')
+
+            stack.enter_context(patch.object(runner.Attempt, 'deliver', autospec=True, side_effect=deliver))
+            if explicit is not None and explicit != mode:
+                with self.assertRaisesRegex(ValueError, f'--card-selection {explicit} conflicts with saved mode'):
+                    runner.run_pipeline(args)
+            elif change_active:
+                with self.assertRaisesRegex(ValueError, 'templates changed'):
+                    runner.run_pipeline(args)
+            else:
+                self.assertEqual(runner.run_pipeline(args), 1)
+                self.assertEqual(read(attempt / 'state.json')['phase'], 'done')
+                self.assertEqual(prepare.call_count, int(mode == 'frozen'))
+                self.assertEqual(read(attempt / 'config.snapshot.json'), snapshot)
+
+    def test_resume_legacy_judged_snapshot_as_frozen(self):
+        for key in ('missing', 'null'):
+            with self.subTest(key=key):
+                self.exercise_resume('frozen', legacy_key=key, old_assets=True)
+
+    def test_resume_inherits_mode_despite_config_default(self):
+        for mode in ('dynamic', 'frozen'):
+            with self.subTest(mode=mode):
+                self.exercise_resume(mode)
+
+    def test_resume_inherits_old_dynamic_snapshot_mode(self):
+        self.exercise_resume('dynamic', old_assets=True)
+
+    def test_resume_rejects_conflicting_mode(self):
+        self.exercise_resume('frozen', legacy_key='missing', old_assets=True, explicit='dynamic')
+
+    def test_resume_rejects_changed_active_template(self):
+        self.exercise_resume('frozen', legacy_key='missing', old_assets=True, change_active=True)
 
     def test_creator_failure_does_not_wait_for_background_card(self):
         with TemporaryDirectory() as folder, ExitStack() as stack:
@@ -49,8 +152,9 @@ class RecoveryTests(unittest.TestCase):
             case = root / 'case'
             args = SimpleNamespace(reference=reference, prompt='brief', prompt_file=None, config='agents.yaml',
                                    agent='codex', output_version='v', evaluator=True, preview_prompt=False,
-                                   resume=False, attempt=1, usage_pricing=None)
-            snapshot = {'input': {'path': 'input.png'}, 'agent': 'codex', 'judged': True, 'model': 'test'}
+                                   resume=False, attempt=1, usage_pricing=None, card_selection='frozen')
+            snapshot = {'input': {'path': 'input.png'}, 'agent': 'codex', 'judged': True, 'model': 'test',
+                        'card_selection': 'frozen'}
             replacements = {'ROOT': root, 'read_input': (reference, 'brief'),
                             'load_config': {'openai': {'model': 'test'}}, 'case_directory': case,
                             '_fingerprint': snapshot, '_provenance': {}, 'load_toolchain': None,

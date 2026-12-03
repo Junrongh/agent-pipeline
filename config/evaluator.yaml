@@ -33,6 +33,7 @@ contract:
 # Each call selects relevant generic rules and evaluates its own round-local checks.
 # No reference-only call during draft and no shared frozen card in the main pipeline.
 open_rubric:
+  card_selection: dynamic  # dynamic (default, described here) | frozen (uses card_store during draft)
   # Maximum minor-only differences accepted at delivery; 0 disables.
   accept_minor_max: 3
   # Stop early only with no major, unknown or uncertain checks; 0 disables.

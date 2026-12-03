@@ -16,7 +16,7 @@ SPEC.loader.exec_module(audit_module)
 
 
 class DynamicReportAuditTests(unittest.TestCase):
-    def exercise(self, phase):
+    def exercise(self, phase, mode):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             source, export, report = (root / name for name in ('source', 'export', 'report'))
@@ -35,10 +35,14 @@ class DynamicReportAuditTests(unittest.TestCase):
                   validation={key: {'status': 'passed' if phase == 'done' else 'not_checked'}
                               for key in ('files', 'compile', 'render')}))
             write(attempt / 'state.json', {'phase': phase})
-            write(attempt / 'config.snapshot.json', {'max_trial_renders': 1, 'git_commit': 'abc'})
+            snapshot = {'judged': True, 'max_trial_renders': 1, 'git_commit': 'abc'}
+            if mode == 'dynamic':
+                snapshot['card_selection'] = mode
+            write(attempt / 'config.snapshot.json', snapshot)
             write(attempt / 'rounds.json', {'rounds': []})
             write(attempt / 'calls/001/call.json', {'status': 'running'})
             write(attempt / 'builds/001/build.json', {'status': 'running'})
+            write(attempt / 'builds/001/evaluation/feedback.json', {'selection_mode': mode})
             (case / 'render.png').write_bytes(b'render')
             (case / 'sample.sbs').write_bytes(b'package')
             shutil.copytree(case, export / 'sample')
@@ -50,11 +54,14 @@ class DynamicReportAuditTests(unittest.TestCase):
             self.assertEqual(result['failed_builds'], 0)
             self.assertEqual(result['technical_delivery_failures'], [])
             sample = result['rows'][0]
+            self.assertEqual(sample['card_selection'], mode)
+            self.assertEqual(result['dynamic_rounds'], int(mode == 'dynamic'))
+            self.assertEqual(result['non_dynamic_feedback'], 0)
             self.assertEqual(sample['missing_export'], [])
             self.assertEqual(sample['changed_export'], [])
 
     def test_export_checks_use_selected_attempt_and_planned_budget(self):
-        self.exercise('done')
+        self.exercise('done', 'dynamic')
 
     def test_running_and_queued_cases_are_not_technical_failures(self):
-        self.exercise('creator')
+        self.exercise('creator', 'frozen')

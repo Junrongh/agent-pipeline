@@ -17,6 +17,10 @@ def audit(report):
         case=source/item['stem']; dest=export/item['stem']; m=read(case/'manifest.json')
         attempt=case/'evidence'/f"attempt-{m.get('run',{}).get('attempts',1)}"
         state=read(attempt/'state.json'); snap=read(attempt/'config.snapshot.json'); rounds=read(attempt/'rounds.json').get('rounds',[])
+        evaluator=m.get('run',{}).get('evaluator') or {}
+        card_selection=snap.get('card_selection') or evaluator.get('card_selection')
+        if card_selection is None and (snap.get('judged') or evaluator.get('mode')=='open-rubric'):
+            card_selection='frozen'
         calls=[{**read(p), 'id':p.parent.name, 'path':p.relative_to(case).as_posix()} for p in sorted((attempt/'calls').glob('*/call.json'))]
         builds=[read(p) for p in sorted((attempt/'builds').glob('*/build.json'))]
         raw=[read(p) for p in (attempt/'builds').glob('*/evaluation/judge/result.json')]
@@ -30,13 +34,15 @@ def audit(report):
         final=next((r for r in rounds if r.get('build')==m.get('delivered_build')), {})
         validation={k:v.get('status') for k,v in m.get('validation',{}).items()}
         rows.append(dict(stem=item['stem'],phase=state.get('phase'),status=m.get('status'),exit_code=state.get('exit_code'),
+            card_selection=card_selection,
             visual=validation.get('visual'),validation=validation,delivered_build=m.get('delivered_build'),
             final_round=m.get('final_round'),delivered_round=m.get('delivered_round'),stop_reason=(state.get('unchanged_revision',{}).get('stop_reason') or state.get('fallback',{}).get('reason') or (rounds[-1].get('stop_reason') if rounds else None)),
             delivered_review_status=final.get('review',{}).get('status'),ended_at=m.get('run',{}).get('ended_at'),errors=m.get('errors',[]),
             failed_calls=[{k:c.get(k) for k in ['id','role','action','status','exit_code','duration_seconds','error','path']} for c in calls if c.get('status') not in ('ok','reused','running')],
             failed_builds=[{k:b.get(k) for k in ['build','status','failed_step','error']} for b in builds if b.get('status') not in ('passed','running')],
             unavailable_reviews=[r['round'] for r in rounds if r.get('review',{}).get('status')!='ok'],
-            dynamic_rounds=len(feedback),non_dynamic_feedback=sum(f.get('selection_mode')!='dynamic' for f in feedback),
+            dynamic_rounds=sum(f.get('selection_mode')=='dynamic' for f in feedback),
+            non_dynamic_feedback=sum(f.get('selection_mode')!='dynamic' for f in feedback) if card_selection!='frozen' else 0,
             uncertain=sum(e.get('status')=='uncertain' for e in evaluations),
             missing_uncertain_cause=sum(e.get('status')=='uncertain' and e.get('uncertain_cause') not in ('dependency_blocked','evidence_insufficient') for e in evaluations),
             max_trial_renders=snap.get('max_trial_renders'),commit=snap.get('git_commit'),missing_export=missing,changed_export=changed))

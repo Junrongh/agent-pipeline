@@ -40,11 +40,11 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 & $py -m pmg_agent run codex --reference data/mini-test/0011.jpg --prompt-file prompts/tasks/material-brief.md --evaluator 1 --output-version trial-01
 ```
 
-`--evaluator 1` 使用逐轮动态 open-rubric 评审，支持 Codex、Claude 和 Gemini。`--evaluator 0` 使用 creator 后端的独立自评会话，也支持 DSH。默认包括初稿 round 0 和最多 6 次视觉修订；`--max-rounds 0` 只评初稿。默认 creator 时间预算 1800 秒，技术修复上限 6 次，creator 与自评合计上限 30 次。逐轮 judge 和自评分别计时；动态模式无独立制卡调用。
+`--evaluator 1` 使用 open-rubric 评审，支持 Codex、Claude 和 Gemini。用 `--card-selection {dynamic,frozen}` 覆盖 `config/evaluator.yaml` 的 `open_rubric.card_selection`（默认 `dynamic`）。`--evaluator 0` 使用 creator 后端的独立自评会话，也支持 DSH，且不可同时指定选卡模式。默认包括初稿 round 0 和最多 6 次视觉修订；`--max-rounds 0` 只评初稿。默认 creator 时间预算 1800 秒，技术修复上限 6 次，creator 与自评合计上限 30 次。逐轮 judge 和自评分别计时。
 
 - 在命令末尾加 `--preview-prompt` 可离线查看初稿的实际 prompt。
-- 加 `--resume` 并使用相同的运行参数继续当前 attempt。`--attempt 2` 为同一材质显式开始第二次实验。配置、输入、模板或预算发生变化时使用新 attempt 或新输出版本。
-- 技术修复预算耗尽后，从先前通过构建的评审轮中选择候选，按质量顺序逐个复验，交付首个复验通过的 build。self 回退遵循相邻轮的优劣比较；无法直接比较的候选优先选重大问题少、总问题少的轮次。judged 按上述严重度优先级选优，最后以较晚轮次打破平局。缺少有效 judge 结果的候选只在预算回退且已无可交付的已评候选时考虑，视觉状态记为 `not_checked`。回退原因和触发失败的 build 保存在 manifest 与 rounds.json。
+- 加 `--resume` 并使用相同的运行参数继续当前 attempt。省略 `--card-selection` 时继承该 attempt 的模式，早期未记录模式的 judged attempt 视为 `frozen`。`--attempt 2` 为同一材质显式开始第二次实验。实际使用的配置、输入、模板或预算发生变化时使用新 attempt 或新输出版本。
+- 技术修复预算耗尽后，按模式筛选并逐个复验先前通过构建的候选，交付首个复验通过的 build。self 根据相邻轮比较排序，无法直接比较时优先选重大问题少、总问题少的轮次。`dynamic` 优先复验最近的有效评审轮，`frozen` 按固定卡的严重度排名，平局优先较晚轮次。缺少有效 judge 结果的候选只在预算回退且已无可交付的已评候选时考虑，视觉状态记为 `not_checked`。回退原因和触发失败的 build 保存在 manifest 与 rounds.json。
 - 构建、视觉评审和交付状态分别保存在 manifest。返回码 0 表示该 attempt 成功且通过该模式的视觉验收；返回码 1 可以表示技术错误，也可以表示程序正常完成、视觉验收失败。两者可由 manifest 的 `validation`、`errors` 和 `delivered_build` 区分。
 
 ## 安装、模型与凭据
@@ -70,7 +70,7 @@ API 模式使用配置指定的环境变量名，真实值放进忽略的 `confi
 & $py -m pmg_agent usage --task-output output/versions/trial-01/codex/gpt-6.1-sol/0011
 ```
 
-批量命令去掉 `--dry-run` 即执行。Gallery 入口为 `output/visualization/<version>/index.html`，可在本机浏览器直接打开。点击材质可看每一轮的参考对比、脚本变化、反馈、耗时和用量。页面用相对路径引用同一 `output` 下的证据。移动实验时一并保留 `versions` 与 `visualization` 的相对位置，也可从归档重新生成页面。
+批量命令去掉 `--dry-run` 即执行。`pipeline_batch.py --evaluator 1` 也接受 `--card-selection {dynamic,frozen}`，省略时每个任务使用 `open_rubric.card_selection`。Gallery 入口为 `output/visualization/<version>/index.html`，可在本机浏览器直接打开。点击材质可看每一轮的参考对比、脚本变化、反馈、耗时和用量。页面用相对路径引用同一 `output` 下的证据。移动实验时一并保留 `versions` 与 `visualization` 的相对位置，也可从归档重新生成页面。
 
 ## 比较参考图与渲染图
 
@@ -123,7 +123,7 @@ $caseDir = 'output/versions/trial-01/codex/gpt-6.1-sol/0011'
 
 ### 逐轮动态规则卡
 
-主 pipeline 的 `--evaluator 1` 在每轮正式渲染后，将 reference 与 render 一起交给独立 evaluator，从通用 rubric 动态选择检查并评价。draft 不再并行生成冻结卡，不复用共享卡；本轮卡和评价存于 `builds/<build>/evaluation/`。检查 ID 仅在本轮有效，因此不生成按 ID 的跨轮改善判断，也不按不同卡的缺陷数量选优；交付最新有效评审轮。历史冻结流程保留在 `freeze-card` 标签，独立 prepare-cards / rejudge 入口仍兼容历史数据。
+`dynamic` 在每轮渲染后从通用 rubric 选择检查并评价，将本轮卡和评价保存在 `builds/<build>/evaluation/`，并交付最新有效评审轮。`frozen` 与初稿并行准备参考卡，按 `open_rubric.card_store` 查找或生成卡片，并将实际使用的卡存入 attempt 的 `card.json`。后续各轮使用同一组检查，记录 `versus_previous`，最终按 `fixed_card_rank` 选择交付轮。
 
 动态与冻结卡片评审均支持 `open_rubric.early_stop_minor_max`（当前配置 1，省略或 0 则关闭）。只有 major、unknown、uncertain 全为 0 且 minor 不超过该阈值才提前以 `only_minor_differences` 停止；阈值不得大于 `accept_minor_max`。上游 major 仍存在时，下游依赖建议标注并降低优先级，需修复结构后重新判断。
 
